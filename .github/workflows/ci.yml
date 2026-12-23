@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.50.3"
+
+jobs:
+  test:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze workspace
+        run: flutter analyze
+
+      - name: Test liquid_glass_suite
+        working-directory: packages/liquid_glass_suite
+        run: flutter test
+
+      - name: Test adaptive_fold_kit
+        working-directory: packages/adaptive_fold_kit
+        run: flutter test
+
+      - name: Test liquid_glass_media
+        working-directory: packages/liquid_glass_media
+        run: flutter test
+
+      - name: Test manga_reader_kit
+        working-directory: packages/manga_reader_kit
+        run: flutter test

@@ -1,0 +1,11 @@
+name: liquid_glass_suite_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.14.3
+
+workspace:
+  - packages/liquid_glass_suite
+  - packages/adaptive_fold_kit
+  - packages/liquid_glass_media
+  - packages/manga_reader_kit
