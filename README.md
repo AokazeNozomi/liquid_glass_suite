@@ -31,6 +31,10 @@ When depending on multiple packages from this monorepo together (`adaptive_fold_
 
 Initialize shaders with `await LiquidGlass.precache();` at startup and wrap your app in `GlassTheme`.
 
+## Development
+
+Explore the [Widgetbook catalog](apps/widgetbook/README.md) or follow the [Liquid Glass port roadmap](docs/liquid-glass-roadmap.md).
+
 ## Contributing
 
 Contributions are welcome! To run checks locally:
