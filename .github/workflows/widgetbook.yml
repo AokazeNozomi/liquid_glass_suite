@@ -1,0 +1,54 @@
+name: Widgetbook
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: widgetbook-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/widgetbook
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Generate and check catalog
+        run: |
+          dart run build_runner build
+          git diff --exit-code -- lib/main.directories.g.dart
+          test -s .dart_tool/build/generated/glass_catalog/lib/main.config.widgetbook.json
+      - run: flutter test
+      - run: flutter build web --no-wasm-dry-run
+      - name: Prepare Cloud CLI
+        if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+        run: |
+          dart pub global activate widgetbook_cli 3.15.0
+          # The CLI reads the lock and generated metadata from one directory.
+          ln -s ../../pubspec.lock pubspec.lock
+      - name: Publish Cloud review
+        if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+        env:
+          WIDGETBOOK_API_KEY: ${{ secrets.WIDGETBOOK_API_KEY }}
+          HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
+          HEAD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          dart pub global run widgetbook_cli:widgetbook cloud build push \
+            --api-key "$WIDGETBOOK_API_KEY" --branch "$HEAD_BRANCH" --commit "$HEAD_COMMIT" \
+            --repository "$GITHUB_REPOSITORY" --actor "$GITHUB_ACTOR"

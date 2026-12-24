@@ -9,3 +9,4 @@ workspace:
   - packages/adaptive_fold_kit
   - packages/liquid_glass_media
   - packages/manga_reader_kit
+  - apps/widgetbook
