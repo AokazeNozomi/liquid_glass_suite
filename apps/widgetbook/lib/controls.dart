@@ -15,8 +15,27 @@ Widget buttons(BuildContext context) => Wrap(
 );
 
 @book.UseCase(name: 'Favorite', type: GlassIconButton, path: 'Controls')
-Widget iconButton(BuildContext context) =>
-    GlassIconButton(icon: const Icon(Icons.favorite_border), onPressed: () {});
+Widget iconButton(BuildContext context) => const _FavoriteButton();
+
+class _FavoriteButton extends StatefulWidget {
+  const _FavoriteButton();
+
+  @override
+  State<_FavoriteButton> createState() => _FavoriteButtonState();
+}
+
+class _FavoriteButtonState extends State<_FavoriteButton> {
+  var favorite = true;
+
+  @override
+  Widget build(BuildContext context) => GlassIconButton(
+    semanticLabel: favorite ? 'Remove from favorites' : 'Add to favorites',
+    icon: favorite
+        ? const Icon(Icons.favorite, color: Colors.pink)
+        : const Icon(Icons.favorite_border),
+    onPressed: () => setState(() => favorite = !favorite),
+  );
+}
 
 @book.UseCase(name: 'Editing', type: GlassButtonGroup, path: 'Controls')
 Widget group(BuildContext context) => GlassButtonGroup(
