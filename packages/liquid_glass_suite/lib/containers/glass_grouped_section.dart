@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../theme/glass_theme.dart';
 
@@ -27,12 +27,15 @@ class GlassGroupedSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF16181F) : Colors.white;
-    final borderColor =
-        isDark ? const Color(0x1CFFFFFF) : const Color(0x12000000);
-    final separatorColor =
-        isDark ? const Color(0x18FFFFFF) : const Color(0x12000000);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final highContrast = GlassTheme.highContrastOf(context);
+    final cardColor = isDark ? const Color(0xFF16181F) : CupertinoColors.white;
+    final borderColor = highContrast
+        ? (isDark ? const Color(0x52FFFFFF) : const Color(0x40000000))
+        : (isDark ? const Color(0x1CFFFFFF) : const Color(0x12000000));
+    final separatorColor = highContrast
+        ? (isDark ? const Color(0x40FFFFFF) : const Color(0x33000000))
+        : (isDark ? const Color(0x18FFFFFF) : const Color(0x12000000));
     final captionColor =
         isDark ? const Color(0xFF8E8E96) : const Color(0xFF6E6E73);
 
@@ -42,7 +45,10 @@ class GlassGroupedSection extends StatelessWidget {
         separated.add(
           Padding(
             padding: const EdgeInsets.only(left: 16),
-            child: Container(height: 0.5, color: separatorColor),
+            child: Container(
+              height: highContrast ? 0.8 : 0.5,
+              color: separatorColor,
+            ),
           ),
         );
       }
@@ -64,6 +70,7 @@ class GlassGroupedSection extends StatelessWidget {
                   fontWeight: FontWeight.w500,
                   letterSpacing: 0.35,
                   color: captionColor,
+                  decoration: TextDecoration.none,
                 ),
                 child: header!,
               ),
@@ -75,7 +82,10 @@ class GlassGroupedSection extends StatelessWidget {
                 color: cardColor,
                 shape: RoundedSuperellipseBorder(
                   borderRadius: BorderRadius.circular(borderRadius),
-                  side: BorderSide(color: borderColor, width: 0.5),
+                  side: BorderSide(
+                    color: borderColor,
+                    width: highContrast ? 1.0 : 0.5,
+                  ),
                 ),
               ),
               child: InheritedGlassSurfaceStyle(
@@ -96,6 +106,7 @@ class GlassGroupedSection extends StatelessWidget {
                   fontSize: 12.5,
                   height: 1.35,
                   color: captionColor,
+                  decoration: TextDecoration.none,
                 ),
                 child: footer!,
               ),
@@ -135,6 +146,7 @@ class GlassListTile extends StatefulWidget {
 }
 
 class _GlassListTileState extends State<GlassListTile> {
+  static const Color _transparent = Color(0x00000000);
   bool _pressed = false;
 
   bool get _interactive =>
@@ -142,7 +154,8 @@ class _GlassListTileState extends State<GlassListTile> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final reduceMotion = GlassTheme.reduceMotionOf(context);
     final fg = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B);
     final secondary =
         isDark ? const Color(0xFF9898A0) : const Color(0xFF6E6E73);
@@ -150,8 +163,9 @@ class _GlassListTileState extends State<GlassListTile> {
         isDark ? const Color(0x16FFFFFF) : const Color(0x0D000000);
 
     Widget row = AnimatedContainer(
-      duration: const Duration(milliseconds: 90),
-      color: _pressed && _interactive ? pressBg : Colors.transparent,
+      duration:
+          reduceMotion ? Duration.zero : const Duration(milliseconds: 90),
+      color: _pressed && _interactive ? pressBg : _transparent,
       padding: widget.padding,
       constraints: const BoxConstraints(minHeight: 48),
       child: Row(
@@ -174,6 +188,7 @@ class _GlassListTileState extends State<GlassListTile> {
                     fontWeight: FontWeight.w500,
                     letterSpacing: -0.15,
                     color: widget.enabled ? fg : fg.withValues(alpha: 0.42),
+                    decoration: TextDecoration.none,
                   ),
                   child: widget.title,
                 ),
@@ -185,6 +200,7 @@ class _GlassListTileState extends State<GlassListTile> {
                       color: widget.enabled
                           ? secondary
                           : secondary.withValues(alpha: 0.42),
+                      decoration: TextDecoration.none,
                     ),
                     child: widget.subtitle!,
                   ),

@@ -1,11 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/rendering.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../controls/glass_button.dart';
 import '../motion/liquid_morph_physics.dart';
 import '../theme/glass_theme.dart';
+import 'glass_anchored_overlay.dart';
 import 'glass_morph_overlay.dart';
 
 /// Programmatic controller for opening, closing, or toggling a [GlassPopover].
@@ -33,7 +34,7 @@ class GlassPopoverController extends ChangeNotifier {
   }
 }
 
-/// Anchored iOS 26/27 Liquid Glass popover that morphs out of its originating
+/// Anchored iOS 27.2 Liquid Glass popover that morphs out of its originating
 /// button using the dual-blob SDF metaball engine on `liquid_glass_renderer`.
 ///
 /// Automatically wraps [contentBuilder]'s subtree in
@@ -140,15 +141,13 @@ class GlassPopover extends StatefulWidget {
 class _GlassPopoverState extends State<GlassPopover>
     with SingleTickerProviderStateMixin {
   final GlobalKey _triggerKey = GlobalKey();
+  final GlassAnchoredOverlaySession _overlay = GlassAnchoredOverlaySession();
   late final GlassMorphController _morph = GlassMorphController(
     vsync: this,
     speed: widget.morphSpeed,
   );
 
-  OverlayEntry? _overlayEntry;
   bool _isOpen = false;
-  bool _reportedOverlayActive = false;
-  bool _disposed = false;
   Rect _triggerRect = Rect.zero;
   Rect _targetRect = Rect.zero;
   Size _viewportSize = Size.zero;
@@ -174,10 +173,10 @@ class _GlassPopoverState extends State<GlassPopover>
       widget.controller?._attach(this);
     }
     _morph.speed = widget.morphSpeed;
-    if (_overlayEntry != null && _isOpen) {
+    if (_overlay.isAttached && _isOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _isOpen) {
-          _overlayEntry?.markNeedsBuild();
+          _overlay.markNeedsBuild();
         }
       });
     }
@@ -185,20 +184,20 @@ class _GlassPopoverState extends State<GlassPopover>
 
   @override
   void dispose() {
-    _disposed = true;
     widget.controller?._detach(this);
-    _removeOverlay();
+    _overlay.dispose();
     _morph.removeListener(_onMorphTick);
     _morph.dispose();
     super.dispose();
   }
 
   void _onMorphTick() {
-    if (_morph.isClosing && !_morph.isShowing && _overlayEntry != null) {
-      _removeOverlay();
+    if (_morph.isClosing && !_morph.isShowing && _overlay.isAttached) {
+      _lastMeasuredHeight = null;
+      _overlay.remove(onActiveChanged: widget.onOverlayActiveChanged);
       if (mounted) setState(() {});
     }
-    if (mounted && _overlayEntry != null) {
+    if (mounted && _overlay.isAttached) {
       setState(() {});
     }
   }
@@ -212,24 +211,20 @@ class _GlassPopoverState extends State<GlassPopover>
   }
 
   void _open() {
-    final sourceBox =
-        widget.morphSourceKey?.currentContext?.findRenderObject() as RenderBox?;
-    final box = (sourceBox != null && sourceBox.hasSize)
-        ? sourceBox
-        : _triggerKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
-    final overlay = Overlay.of(context, rootOverlay: widget.useRootOverlay);
-    final overlayBox = overlay.context.findRenderObject() as RenderBox?;
-    if (overlayBox == null || !overlayBox.hasSize) return;
+    final anchor = GlassAnchoredOverlaySession.measureAnchor(
+      context: context,
+      triggerKey: _triggerKey,
+      morphSourceKey: widget.morphSourceKey,
+      useRootOverlay: widget.useRootOverlay,
+    );
+    if (anchor == null) return;
 
-    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlayBox);
-    _triggerRect = topLeft & box.size;
-
+    _triggerRect = anchor.triggerRect;
     final safePadding = MediaQuery.paddingOf(context) +
         (widget.inPlaceMorph
             ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
             : widget.screenPadding);
-    final viewportSize = overlayBox.size;
+    final viewportSize = anchor.viewportSize;
     final maxH = math.max(96.0, viewportSize.height - safePadding.vertical);
     final desiredH = widget.popoverHeight ?? math.min(420.0, maxH * 0.72);
 
@@ -253,13 +248,11 @@ class _GlassPopoverState extends State<GlassPopover>
     _morph.setDisableAnimations(GlassTheme.reduceMotionOf(context));
     _isOpen = true;
 
-    _removeOverlay(notify: false);
-    _overlayEntry = OverlayEntry(builder: _buildOverlay);
-    overlay.insert(_overlayEntry!);
-    if (!_reportedOverlayActive) {
-      _reportedOverlayActive = true;
-      widget.onOverlayActiveChanged?.call(true);
-    }
+    _overlay.insert(
+      overlay: anchor.overlay,
+      builder: _buildOverlay,
+      onActiveChanged: widget.onOverlayActiveChanged,
+    );
 
     _morph.open();
     widget.onOpen?.call();
@@ -267,19 +260,23 @@ class _GlassPopoverState extends State<GlassPopover>
   }
 
   void _close() {
-    if (!_isOpen && _overlayEntry == null) return;
+    if (!_isOpen && !_overlay.isAttached) return;
     _isOpen = false;
     _morph.setDisableAnimations(GlassTheme.reduceMotionOf(context));
     _morph.close();
     if (!_morph.isShowing) {
-      _removeOverlay();
+      _lastMeasuredHeight = null;
+      _overlay.remove(onActiveChanged: widget.onOverlayActiveChanged);
     }
     widget.onClose?.call();
     if (mounted) setState(() {});
   }
 
   void _onContentMeasured(double rawHeight) {
-    if (widget.popoverHeight != null || !mounted || !_isOpen || _overlayEntry == null) {
+    if (widget.popoverHeight != null ||
+        !mounted ||
+        !_isOpen ||
+        !_overlay.isAttached) {
       return;
     }
     final clampedH = math.min(math.max(40.0, rawHeight), _maxContentHeight);
@@ -292,7 +289,10 @@ class _GlassPopoverState extends State<GlassPopover>
     _measureUpdateScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _measureUpdateScheduled = false;
-      if (!mounted || !_isOpen || _overlayEntry == null || widget.popoverHeight != null) {
+      if (!mounted ||
+          !_isOpen ||
+          !_overlay.isAttached ||
+          widget.popoverHeight != null) {
         return;
       }
       final desired = _lastMeasuredHeight;
@@ -314,22 +314,9 @@ class _GlassPopoverState extends State<GlassPopover>
         return;
       }
       _targetRect = nextRect;
-      _overlayEntry?.markNeedsBuild();
+      _overlay.markNeedsBuild();
       setState(() {});
     });
-  }
-
-  void _removeOverlay({bool notify = true}) {
-    final hadOverlay = _overlayEntry != null;
-    _overlayEntry?.remove();
-    _overlayEntry = null;
-    _lastMeasuredHeight = null;
-    if (hadOverlay && notify && _reportedOverlayActive) {
-      _reportedOverlayActive = false;
-      if (mounted && !_disposed) {
-        widget.onOverlayActiveChanged?.call(false);
-      }
-    }
   }
 
   Widget _buildOverlay(BuildContext overlayContext) {
@@ -345,21 +332,26 @@ class _GlassPopoverState extends State<GlassPopover>
           : contentChild,
     );
 
-    return GlassMorphOverlayFrame(
-      morphController: _morph,
-      triggerRect: _triggerRect,
-      targetRect: _targetRect,
-      targetBorderRadius: widget.popoverBorderRadius,
-      onDismiss: widget.barrierDismissible ? _close : () {},
-      showDismissBarrier: widget.barrierDismissible,
-      inPlace: widget.inPlaceMorph,
-      triggerIcon: _capturedTriggerIcon,
-      triggerPlaceholder: widget.morphPlaceholderBuilder?.call(overlayContext) ??
-          _capturedTriggerPlaceholder,
-      semanticLabel: widget.semanticLabel,
-      fitContentHeight: widget.popoverHeight == null,
-      contentMaxHeight: widget.popoverHeight == null ? _maxContentHeight : null,
-      child: content,
+    return GlassTheme(
+      data: GlassTheme.of(context),
+      child: GlassMorphOverlayFrame(
+        morphController: _morph,
+        triggerRect: _triggerRect,
+        targetRect: _targetRect,
+        targetBorderRadius: widget.popoverBorderRadius,
+        onDismiss: widget.barrierDismissible ? _close : () {},
+        showDismissBarrier: widget.barrierDismissible,
+        inPlace: widget.inPlaceMorph,
+        triggerIcon: _capturedTriggerIcon,
+        triggerPlaceholder:
+            widget.morphPlaceholderBuilder?.call(overlayContext) ??
+            _capturedTriggerPlaceholder,
+        semanticLabel: widget.semanticLabel,
+        fitContentHeight: widget.popoverHeight == null,
+        contentMaxHeight:
+            widget.popoverHeight == null ? _maxContentHeight : null,
+        child: content,
+      ),
     );
   }
 
@@ -391,7 +383,7 @@ class _GlassPopoverState extends State<GlassPopover>
 
     Widget trigger = rawTrigger;
 
-    if (_overlayEntry != null) {
+    if (_overlay.isAttached) {
       if (widget.inPlaceMorph) {
         if (widget.morphSourceKey == null) {
           // Unmount the inline LiquidGlass trigger completely so its SDF shape

@@ -1,17 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
-/// Selectable optical glass material family across the application.
+/// Selectable Apple iOS 27 optical glass material family.
 enum GlassOpticalProfile {
-  /// Smoked-crystal dark / luminous-crystal light optical refraction profile
-  /// matching Tamalock's signature crisp Liquid Glass aesthetic.
+  /// Apple iOS 27 `Glass.clear` translucent material profile.
   clear,
 
   /// Apple iOS 27 `Glass.regular` fitted translucent material profile.
   regular,
 }
 
-/// Semantic surface role tuning frost, bevel refraction, tint, and shadows.
+/// Semantic surface role tuning outer shadows, opaque fallbacks, and lens optics.
 enum GlassSurfaceRole {
   /// Floating toolbars, pills, icon buttons, segmented controls, and docks.
   chrome,
@@ -32,14 +33,17 @@ enum GlassSurfaceRole {
   clearLens,
 }
 
-/// Fully resolved optical settings, appearance, and outer shadow stack for a
-/// glass surface.
+/// Fully resolved optical settings, appearance, shadows, opaque fallback color,
+/// and border styling for a glass surface.
 @immutable
 class GlassStyleSpec {
   const GlassStyleSpec({
     required this.settings,
     required this.appearance,
     required this.shadows,
+    required this.opaqueFillColor,
+    required this.borderColor,
+    required this.borderWidth,
   });
 
   /// Material geometry, frost sigma, dispersion, and rim lighting parameters.
@@ -51,16 +55,35 @@ class GlassStyleSpec {
   /// Outer elevation shadow stack cut cleanly around the glass silhouette.
   final List<BoxShadow> shadows;
 
+  /// Opaque surface fill used when Reduce Transparency is enabled.
+  final Color opaqueFillColor;
+
+  /// Surface outline color for opaque and solid wells.
+  final Color borderColor;
+
+  /// Surface outline width in logical pixels for opaque and solid wells.
+  final double borderWidth;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is GlassStyleSpec &&
           settings == other.settings &&
           appearance == other.appearance &&
-          _listEquals(shadows, other.shadows);
+          _listEquals(shadows, other.shadows) &&
+          opaqueFillColor == other.opaqueFillColor &&
+          borderColor == other.borderColor &&
+          borderWidth == other.borderWidth;
 
   @override
-  int get hashCode => Object.hash(settings, appearance, Object.hashAll(shadows));
+  int get hashCode => Object.hash(
+    settings,
+    appearance,
+    Object.hashAll(shadows),
+    opaqueFillColor,
+    borderColor,
+    borderWidth,
+  );
 
   static bool _listEquals<T>(List<T> a, List<T> b) {
     if (identical(a, b)) return true;
@@ -72,150 +95,136 @@ class GlassStyleSpec {
   }
 }
 
-/// Canonical optical presets for both [GlassOpticalProfile.clear] and
-/// [GlassOpticalProfile.regular] in Light and Dark themes.
+/// Canonical optical presets backed directly by `liquid_glass_renderer`'s
+/// fitted iOS 27 `regular` and `clear` material curves.
 abstract final class GlassPresets {
-  /// Resolves the complete [GlassStyleSpec] for the given theme [brightness],
-  /// optical [profile], surface [role], optional [tintOverride], and
-  /// [reduceTransparency] accessibility preference.
+  /// Resolves the complete [GlassStyleSpec] for the given [brightness],
+  /// optical [profile], surface [role], Clear-to-Tinted [tintAmount], optional
+  /// [tintOverride], and independent [reduceTransparency] / [highContrast]
+  /// accessibility preferences.
   static GlassStyleSpec resolve({
     required Brightness brightness,
     required GlassOpticalProfile profile,
     GlassSurfaceRole role = GlassSurfaceRole.chrome,
+    double tintAmount = 0.0,
     Color? tintOverride,
     bool reduceTransparency = false,
+    bool highContrast = false,
   }) {
     final isDark = brightness == Brightness.dark;
-    final dispersion = isDark ? -0.05 : -0.04;
+    final t = tintAmount.clamp(0.0, 1.0);
+    final shadows = _shadowsFor(role: role, isDark: isDark);
+    final borderWidth = highContrast ? 1.0 : 0.5;
+    final borderColor = highContrast
+        ? (isDark ? const Color(0x66FFFFFF) : const Color(0x52000000))
+        : (isDark ? const Color(0x26FFFFFF) : const Color(0x1A000000));
+    final opaqueFillColor = _resolveOpaqueFill(
+      role: role,
+      isDark: isDark,
+      tintOverride: tintOverride,
+    );
 
     if (role == GlassSurfaceRole.clearLens) {
-      final baseTint = isDark ? const Color(0x1EFFFFFF) : const Color(0x48FFFFFF);
-      final tint = _resolveTint(
-        baseTint: baseTint,
-        tintOverride: tintOverride,
-        isDark: isDark,
-        reduceTransparency: reduceTransparency,
+      final baseLensSettings = LiquidGlassSettings.ios27Clear(
+        tintAmount: 0.0,
+        frost: 0.0,
+      ).copyWith(
+        refractionHeight: 12.0,
+        refractionAmount: 28.0,
+        refractionFitsShape: false,
+        highlight: 1.0,
+      );
+      final settings = highContrast
+          ? baseLensSettings.copyWith(
+              contourStrength: math.min(
+                1.0,
+                baseLensSettings.contourStrength + 0.14,
+              ),
+            )
+          : baseLensSettings;
+      final appearance = LiquidGlassAppearance.ios27Clear(
+        tint: tintOverride != null
+            ? _blendOverride(tintOverride, isDark: isDark)
+            : const Color(0x00007AFF),
       );
       return GlassStyleSpec(
-        settings: LiquidGlassSettings.ios27Clear(frost: 0.2).copyWith(
-          refractionHeight: 11.5,
-          refractionAmount: 26,
-          refractionFitsShape: false,
-          dispersion: -0.05,
-          highlight: 1.05,
-        ),
-        appearance: LiquidGlassAppearance.ios27Clear(tint: tint),
-        shadows: _shadowsFor(role: role, isDark: isDark),
-      );
-    }
-
-    final shadows = _shadowsFor(role: role, isDark: isDark);
-
-    if (profile == GlassOpticalProfile.clear) {
-      final (frost, refractionHeight, refractionAmount, baseTint) = switch (role) {
-        GlassSurfaceRole.chrome => (
-          4.5,
-          20.0,
-          54.0,
-          isDark ? const Color(0x66101218) : const Color(0x58FFFFFF),
-        ),
-        GlassSurfaceRole.sidebar => (
-          8.0,
-          22.0,
-          58.0,
-          isDark ? const Color(0x6C0D1017) : const Color(0x68F5F7FB),
-        ),
-        GlassSurfaceRole.popover => (
-          9.0,
-          20.0,
-          56.0,
-          isDark ? const Color(0x720C0E15) : const Color(0x70F7F8FC),
-        ),
-        GlassSurfaceRole.sheet || GlassSurfaceRole.dialog => (
-          11.0,
-          22.0,
-          60.0,
-          isDark ? const Color(0x6E0B0D14) : const Color(0x72F7F8FC),
-        ),
-        GlassSurfaceRole.clearLens => throw StateError('Handled above'),
-      };
-
-      final tint = _resolveTint(
-        baseTint: baseTint,
-        tintOverride: tintOverride,
-        isDark: isDark,
-        reduceTransparency: reduceTransparency,
-      );
-
-      return GlassStyleSpec(
-        settings: LiquidGlassSettings.ios27Clear(frost: frost).copyWith(
-          refractionHeight: refractionHeight,
-          refractionAmount: refractionAmount,
-          refractionFitsShape: true,
-          dispersion: dispersion,
-        ),
-        appearance: LiquidGlassAppearance.ios27Clear(tint: tint),
+        settings: settings,
+        appearance: appearance,
         shadows: shadows,
+        opaqueFillColor: opaqueFillColor,
+        borderColor: borderColor,
+        borderWidth: borderWidth,
       );
     }
 
-    // GlassOpticalProfile.regular
-    final frost = switch (role) {
-      GlassSurfaceRole.chrome => 4.5,
-      GlassSurfaceRole.sidebar => 8.0,
-      GlassSurfaceRole.popover => 9.0,
-      GlassSurfaceRole.sheet || GlassSurfaceRole.dialog => 11.0,
-      GlassSurfaceRole.clearLens => throw StateError('Handled above'),
-    };
+    // Leave frost unspecified so liquid_glass_renderer keeps
+    // _frostIsFloorEligible = true for Impeller downsampling, short-side blur
+    // scaling, and the iOS 27 tintAmount slider curve.
+    final LiquidGlassSettings baseSettings;
+    final LiquidGlassAppearance baseAppearance;
+    if (profile == GlassOpticalProfile.clear) {
+      baseSettings = LiquidGlassSettings.ios27Clear(tintAmount: t);
+      baseAppearance = LiquidGlassAppearance.ios27Clear(
+        tint: tintOverride != null
+            ? _blendOverride(tintOverride, isDark: isDark)
+            : const Color(0x00007AFF),
+      );
+    } else {
+      baseSettings = LiquidGlassSettings.ios27Regular(
+        brightness: brightness,
+        tintAmount: t,
+      );
+      final regularAppearance = LiquidGlassAppearance.ios27Regular(
+        brightness: brightness,
+      );
+      baseAppearance = tintOverride != null
+          ? regularAppearance.copyWith(
+              tint: _blendOverride(tintOverride, isDark: isDark),
+            )
+          : regularAppearance;
+    }
 
-    final baseAppearance = LiquidGlassAppearance.ios27Regular(
-      brightness: brightness,
-    );
-    final resolvedTint = _resolveRegularTint(
-      baseTint: baseAppearance.tint,
-      tintOverride: tintOverride,
-      isDark: isDark,
-      reduceTransparency: reduceTransparency,
-    );
+    final settings = highContrast
+        ? baseSettings.copyWith(
+            contourStrength: math.min(1.0, baseSettings.contourStrength + 0.14),
+          )
+        : baseSettings;
 
     return GlassStyleSpec(
-      settings: LiquidGlassSettings.ios27Regular(
-        brightness: brightness,
-        frost: frost,
-      ),
-      appearance: baseAppearance.copyWith(tint: resolvedTint),
+      settings: settings,
+      appearance: baseAppearance,
       shadows: shadows,
+      opaqueFillColor: opaqueFillColor,
+      borderColor: borderColor,
+      borderWidth: borderWidth,
     );
   }
 
-  static Color _resolveTint({
-    required Color baseTint,
-    required Color? tintOverride,
+  static Color _resolveOpaqueFill({
+    required GlassSurfaceRole role,
     required bool isDark,
-    required bool reduceTransparency,
-  }) {
-    if (tintOverride != null) {
-      final blended = _blendOverride(tintOverride, isDark: isDark);
-      if (!reduceTransparency) return blended;
-      return blended.withValues(alpha: blended.a.clamp(0.86, 0.96));
-    }
-    if (!reduceTransparency) return baseTint;
-    return baseTint.withValues(alpha: isDark ? 0.90 : 0.92);
-  }
-
-  static Color _resolveRegularTint({
-    required Color baseTint,
     required Color? tintOverride,
-    required bool isDark,
-    required bool reduceTransparency,
   }) {
-    if (tintOverride != null) {
-      final blended = _blendOverride(tintOverride, isDark: isDark);
-      if (!reduceTransparency) return blended;
-      return blended.withValues(alpha: blended.a.clamp(0.86, 0.96));
+    final base = switch (role) {
+      GlassSurfaceRole.chrome =>
+        isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7),
+      GlassSurfaceRole.sidebar =>
+        isDark ? const Color(0xFF18181B) : const Color(0xFFF5F5F9),
+      GlassSurfaceRole.popover ||
+      GlassSurfaceRole.sheet ||
+      GlassSurfaceRole.dialog =>
+        isDark ? const Color(0xFF2C2C2E) : const Color(0xFFFFFFFF),
+      GlassSurfaceRole.clearLens =>
+        isDark ? const Color(0xFFE5E5EA) : const Color(0xFFFFFFFF),
+    };
+    if (tintOverride == null) return base;
+    if (tintOverride.a >= 0.999) {
+      return Color.alphaBlend(
+        tintOverride.withValues(alpha: isDark ? 0.88 : 0.92),
+        base,
+      );
     }
-    if (!reduceTransparency) return baseTint;
-    return isDark ? const Color(0xE61C1E26) : const Color(0xEBF4F6FA);
+    return Color.alphaBlend(tintOverride, base);
   }
 
   static Color _blendOverride(Color override, {required bool isDark}) {

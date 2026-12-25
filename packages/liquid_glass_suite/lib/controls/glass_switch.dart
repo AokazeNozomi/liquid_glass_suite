@@ -1,15 +1,15 @@
 import 'dart:ui' as ui;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/physics.dart';
-import 'package:flutter/services.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
-import 'package:material_ui/material_ui.dart';
 
-import '../theme/glass_presets.dart';
+import '../feedback/glass_feedback.dart';
+import '../surfaces/glass_lens_thumb.dart';
 import '../theme/glass_theme.dart';
 
-/// iOS 26/27 Liquid Glass toggle switch whose elongated pill thumb morphs into
-/// a clear refractive magnifying lens while pressed or dragged.
+/// iOS 27 Liquid Glass toggle switch whose elongated pill thumb morphs into a
+/// clear refractive magnifying lens while pressed or dragged.
 class GlassSwitch extends StatefulWidget {
   const GlassSwitch({
     super.key,
@@ -19,7 +19,7 @@ class GlassSwitch extends StatefulWidget {
     this.height = 28,
     this.activeColor,
     this.inactiveColor,
-    this.thumbColor = Colors.white,
+    this.thumbColor = CupertinoColors.white,
     this.semanticLabel,
     this.enableHaptics = true,
   });
@@ -48,7 +48,7 @@ class GlassSwitch extends StatefulWidget {
   /// Accessibility label for screen readers.
   final String? semanticLabel;
 
-  /// Emits light haptic impact on toggle.
+  /// Emits semantic toggle feedback via [GlassTheme.feedbackOf].
   final bool enableHaptics;
 
   @override
@@ -125,15 +125,16 @@ class _GlassSwitchState extends State<GlassSwitch>
 
   void _toggle() {
     if (!_enabled) return;
-    if (widget.enableHaptics) HapticFeedback.lightImpact();
+    if (widget.enableHaptics) {
+      GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.toggle);
+    }
     widget.onChanged!(!widget.value);
   }
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final isDark = brightness == Brightness.dark;
-    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final highContrast = GlassTheme.highContrastOf(context);
     final activeColor = widget.activeColor ?? _defaultActiveGreen;
     final inactiveColor = widget.inactiveColor ??
         (isDark ? const Color(0x38787880) : const Color(0x2E787880));
@@ -144,14 +145,8 @@ class _GlassSwitchState extends State<GlassSwitch>
       thumbHeight,
       widget.width * 0.62,
     );
-    final travel = (widget.width - inset * 2 - thumbWidth).clamp(0.0, widget.width);
-
-    final lensSpec = GlassPresets.resolve(
-      brightness: brightness,
-      profile: GlassTheme.of(context).profile,
-      role: GlassSurfaceRole.clearLens,
-      reduceTransparency: reduceTransparency,
-    );
+    final travel =
+        (widget.width - inset * 2 - thumbWidth).clamp(0.0, widget.width);
 
     Widget control = Semantics(
       toggled: widget.value,
@@ -188,9 +183,15 @@ class _GlassSwitchState extends State<GlassSwitch>
                 final nextVal = vx.abs() > 140
                     ? vx > 0
                     : _posController.value >= 0.5;
-                _animateTo(nextVal ? 1.0 : 0.0, velocity: (vx / 240).clamp(-5.0, 5.0));
+                _animateTo(
+                  nextVal ? 1.0 : 0.0,
+                  velocity: (vx / 240).clamp(-5.0, 5.0),
+                );
                 if (nextVal != _dragStartValue) {
-                  if (widget.enableHaptics) HapticFeedback.lightImpact();
+                  if (widget.enableHaptics) {
+                    GlassTheme.feedbackOf(context)
+                        .trigger(GlassFeedbackKind.toggle);
+                  }
                   widget.onChanged!(nextVal);
                 }
               }
@@ -212,47 +213,7 @@ class _GlassSwitchState extends State<GlassSwitch>
               final lensT = Curves.easeOutCubic.transform(_lensController.value);
               final trackColor = Color.lerp(inactiveColor, activeColor, t)!;
               final thumbLeft = inset + travel * t;
-              final thumbScale = ui.lerpDouble(1.0, 1.12, lensT)!;
               final thumbRadius = thumbHeight / 2;
-              final pillShape = LiquidRoundedSuperellipse(
-                borderRadius: thumbRadius,
-              );
-
-              final solidAlpha = (1.0 - lensT * 0.9).clamp(0.0, 1.0);
-              Widget thumb = DecoratedBox(
-                decoration: ShapeDecoration(
-                  shape: pillShape,
-                  color: widget.thumbColor.withValues(alpha: solidAlpha),
-                  shadows: [
-                    BoxShadow(
-                      color: const Color(0x30000000)
-                          .withValues(alpha: 0.18 * solidAlpha),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-              );
-
-              if (lensT > 0.01) {
-                thumb = Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    thumb,
-                    LiquidGlassVisibility(
-                      visibility: lensT,
-                      child: LiquidGlass.withOwnLayer(
-                        shape: pillShape,
-                        settings: lensSpec.settings,
-                        appearance: lensSpec.appearance,
-                        shadows: lensSpec.shadows,
-                        fake: reduceTransparency,
-                        child: const SizedBox.expand(),
-                      ),
-                    ),
-                  ],
-                );
-              }
 
               return Stack(
                 clipBehavior: Clip.none,
@@ -263,6 +224,14 @@ class _GlassSwitchState extends State<GlassSwitch>
                       decoration: BoxDecoration(
                         color: trackColor,
                         borderRadius: BorderRadius.circular(widget.height / 2),
+                        border: highContrast
+                            ? Border.all(
+                                color: isDark
+                                    ? const Color(0x66FFFFFF)
+                                    : const Color(0x52000000),
+                                width: 1.0,
+                              )
+                            : null,
                       ),
                     ),
                   ),
@@ -271,10 +240,21 @@ class _GlassSwitchState extends State<GlassSwitch>
                     top: inset,
                     width: thumbWidth,
                     height: thumbHeight,
-                    child: Transform.scale(
-                      scaleX: thumbScale,
+                    child: GlassLensThumb(
+                      lensProgress: lensT,
+                      shape: LiquidRoundedSuperellipse(
+                        borderRadius: thumbRadius,
+                      ),
+                      restingColor: widget.thumbColor,
+                      restingShadows: const [
+                        BoxShadow(
+                          color: Color(0x2E000000),
+                          blurRadius: 6,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                      scaleX: ui.lerpDouble(1.0, 1.12, lensT)!,
                       scaleY: ui.lerpDouble(1.0, 1.14, lensT)!,
-                      child: thumb,
                     ),
                   ),
                 ],

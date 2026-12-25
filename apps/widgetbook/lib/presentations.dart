@@ -91,18 +91,27 @@ Widget sheet(BuildContext context) => GlassButton(
   path: 'Motion',
   cloudExclude: true,
 )
-Widget morph(BuildContext context) {
+Widget morph(BuildContext context) => const _MorphFixture();
+
+class _MorphFixture extends StatefulWidget {
+  const _MorphFixture();
+
+  @override
+  State<_MorphFixture> createState() => _MorphFixtureState();
+}
+
+class _MorphFixtureState extends State<_MorphFixture> {
   var expanded = false;
-  return StatefulBuilder(
-    builder: (_, update) => GlassMorphContainer(
-      child: GestureDetector(
-        onTap: () => update(() => expanded = !expanded),
-        child: SizedBox(
-          key: ValueKey(expanded),
-          width: expanded ? 260 : 120,
-          height: expanded ? 140 : 52,
-          child: Center(child: Text(expanded ? 'Collapse' : 'Expand')),
-        ),
+
+  @override
+  Widget build(BuildContext context) => GlassMorphContainer(
+    child: GestureDetector(
+      onTap: () => setState(() => expanded = !expanded),
+      child: SizedBox(
+        key: ValueKey(expanded),
+        width: expanded ? 260 : 120,
+        height: expanded ? 140 : 52,
+        child: Center(child: Text(expanded ? 'Collapse' : 'Expand')),
       ),
     ),
   );
@@ -114,22 +123,31 @@ Widget morph(BuildContext context) {
   path: 'Motion',
   cloudExclude: true,
 )
-Widget reveal(BuildContext context) {
+Widget reveal(BuildContext context) => const _RevealFixture();
+
+class _RevealFixture extends StatefulWidget {
+  const _RevealFixture();
+
+  @override
+  State<_RevealFixture> createState() => _RevealFixtureState();
+}
+
+class _RevealFixtureState extends State<_RevealFixture> {
   var visible = true;
-  return StatefulBuilder(
-    builder: (_, update) => Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GlassMaterialize(
-          visible: visible,
-          child: const Icon(Icons.star, size: 80),
-        ),
-        GlassButton(
-          label: 'Toggle',
-          onTap: () => update(() => visible = !visible),
-        ),
-      ],
-    ),
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      GlassMaterialize(
+        visible: visible,
+        child: const Icon(Icons.star, size: 80),
+      ),
+      GlassButton(
+        label: 'Toggle',
+        onTap: () => setState(() => visible = !visible),
+      ),
+    ],
   );
 }
 
