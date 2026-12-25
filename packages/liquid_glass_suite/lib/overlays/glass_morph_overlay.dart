@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../motion/liquid_morph_physics.dart';
 import '../surfaces/glass_container.dart';
@@ -105,9 +105,11 @@ Rect resolveMorphTargetRect({
   }
 
   final minLeft = screenPadding.left;
-  final maxLeft = math.max(minLeft, viewportSize.width - screenPadding.right - safeW);
+  final maxLeft =
+      math.max(minLeft, viewportSize.width - screenPadding.right - safeW);
   final minTop = screenPadding.top;
-  final maxTop = math.max(minTop, viewportSize.height - screenPadding.bottom - safeH);
+  final maxTop =
+      math.max(minTop, viewportSize.height - screenPadding.bottom - safeH);
 
   return Rect.fromLTWH(
     left.clamp(minLeft, maxLeft),
@@ -156,38 +158,45 @@ GlassMenuAlignment _resolveAlignment({
   if (!autoAdjust) return requested;
 
   return switch (requested) {
-    GlassMenuAlignment.bottomLeft when spaceBelow < platterHeight && spaceAbove > spaceBelow =>
+    GlassMenuAlignment.bottomLeft
+        when spaceBelow < platterHeight && spaceAbove > spaceBelow =>
       spaceRight >= platterWidth
           ? GlassMenuAlignment.topLeft
           : GlassMenuAlignment.topRight,
-    GlassMenuAlignment.bottomLeft when spaceRight < platterWidth && spaceLeft > spaceRight =>
+    GlassMenuAlignment.bottomLeft
+        when spaceRight < platterWidth && spaceLeft > spaceRight =>
       GlassMenuAlignment.bottomRight,
-    GlassMenuAlignment.bottomRight when spaceBelow < platterHeight && spaceAbove > spaceBelow =>
+    GlassMenuAlignment.bottomRight
+        when spaceBelow < platterHeight && spaceAbove > spaceBelow =>
       spaceLeft >= platterWidth
           ? GlassMenuAlignment.topRight
           : GlassMenuAlignment.topLeft,
-    GlassMenuAlignment.bottomRight when spaceLeft < platterWidth && spaceRight > spaceLeft =>
+    GlassMenuAlignment.bottomRight
+        when spaceLeft < platterWidth && spaceRight > spaceLeft =>
       GlassMenuAlignment.bottomLeft,
-    GlassMenuAlignment.bottomCenter when spaceBelow < platterHeight && spaceAbove > spaceBelow =>
+    GlassMenuAlignment.bottomCenter
+        when spaceBelow < platterHeight && spaceAbove > spaceBelow =>
       GlassMenuAlignment.topCenter,
-    GlassMenuAlignment.topLeft when spaceAbove < platterHeight && spaceBelow > spaceAbove =>
+    GlassMenuAlignment.topLeft
+        when spaceAbove < platterHeight && spaceBelow > spaceAbove =>
       spaceRight >= platterWidth
           ? GlassMenuAlignment.bottomLeft
           : GlassMenuAlignment.bottomRight,
-    GlassMenuAlignment.topRight when spaceAbove < platterHeight && spaceBelow > spaceAbove =>
+    GlassMenuAlignment.topRight
+        when spaceAbove < platterHeight && spaceBelow > spaceAbove =>
       spaceLeft >= platterWidth
           ? GlassMenuAlignment.bottomRight
           : GlassMenuAlignment.bottomLeft,
-    GlassMenuAlignment.topCenter when spaceAbove < platterHeight && spaceBelow > spaceAbove =>
+    GlassMenuAlignment.topCenter
+        when spaceAbove < platterHeight && spaceBelow > spaceAbove =>
       GlassMenuAlignment.bottomCenter,
     _ => requested,
   };
 }
 
 /// Shared dual-blob SDF metaball morph overlay painted inside a single
-/// [GlassLayer] + [LiquidGlassBlendGroup] so Blob A (trigger ghost) and
-/// Blob B (expanding platter) seamlessly merge and separate without ever
-/// remounting the blend group or wrapping glass in `Opacity`.
+/// [GlassLayer] + [LiquidGlassBlendGroup], degrading cleanly to an opaque
+/// shader-free surface when Reduce Transparency is active.
 class GlassMorphOverlayFrame extends StatelessWidget {
   const GlassMorphOverlayFrame({
     super.key,
@@ -228,25 +237,53 @@ class GlassMorphOverlayFrame extends StatelessWidget {
   final bool fitContentHeight;
   final double? contentMaxHeight;
 
+  Widget _buildOpaquePlatter({
+    required LiquidShape shape,
+    required GlassStyleSpec spec,
+    required Widget child,
+  }) {
+    final clipped = contentClipBehavior == Clip.none
+        ? child
+        : ClipPath(
+            clipBehavior: contentClipBehavior,
+            clipper: ShapeBorderClipper(shape: shape),
+            child: child,
+          );
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: shape.copyWith(
+          side: BorderSide(color: spec.borderColor, width: spec.borderWidth),
+        ),
+        color: spec.opaqueFillColor,
+        shadows: spec.shadows,
+      ),
+      child: clipped,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final brightness = GlassTheme.brightnessOf(context);
     final theme = GlassTheme.of(context);
     final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final highContrast = GlassTheme.highContrastOf(context);
+    final baseTextStyle = GlassTheme.defaultTextStyleOf(context);
     final spec = GlassPresets.resolve(
       brightness: brightness,
       profile: theme.profile,
       role: role,
+      tintAmount: theme.tintAmount,
       reduceTransparency: reduceTransparency,
+      highContrast: highContrast,
     );
 
     final effectiveTriggerRect = morphFromZero
         ? Rect.fromCenter(center: triggerRect.center, width: 12, height: 12)
         : triggerRect;
     final triggerRadius = math.min(
-      effectiveTriggerRect.width,
-      effectiveTriggerRect.height,
-    ) /
+          effectiveTriggerRect.width,
+          effectiveTriggerRect.height,
+        ) /
         2.0;
 
     final finalDx = targetRect.center.dx - effectiveTriggerRect.center.dx;
@@ -286,10 +323,6 @@ class GlassMorphOverlayFrame extends StatelessWidget {
                 );
 
                 if (inPlace) {
-                  // Single-body corner-anchored Apple Liquid Glass morph
-                  // (Safari `•••` / Photos `Filter` style): the circular orb
-                  // itself expands in-place with its originating corner pinned
-                  // and contracts cleanly back into the orb on dismiss.
                   final rawT = morphController.value;
                   final t = rawT.clamp(0.0, 1.08);
                   final tUnit = rawT.clamp(0.0, 1.0);
@@ -322,12 +355,14 @@ class GlassMorphOverlayFrame extends StatelessWidget {
                     ui.lerpDouble(triggerRadius, targetBorderRadius, tUnit)!,
                   );
 
-                  final ax = ((effectiveTriggerRect.center.dx - targetRect.left) /
+                  final ax = ((effectiveTriggerRect.center.dx -
+                                  targetRect.left) /
                               safeTargetW *
                               2.0 -
                           1.0)
                       .clamp(-1.0, 1.0);
-                  final ay = ((effectiveTriggerRect.center.dy - targetRect.top) /
+                  final ay = ((effectiveTriggerRect.center.dy -
+                                  targetRect.top) /
                               safeTargetH *
                               2.0 -
                           1.0)
@@ -340,28 +375,35 @@ class GlassMorphOverlayFrame extends StatelessWidget {
                   final contentOpacity = morphController.isClosing
                       ? ((tUnit - 0.24) / 0.56).clamp(0.0, 1.0)
                       : ((tUnit - 0.10) / 0.44).clamp(0.0, 1.0);
-                  // Match horizontal expansion ratio so menu rows never clip
-                  // letters along the expanding side during mid-morph.
                   final contentScale = (rectW / safeTargetW).clamp(0.45, 1.0);
                   final blurSigma = morphController.isClosing
                       ? ui.lerpDouble(6.0, 0.0, tUnit)!
-                      : ui.lerpDouble(5.0, 0.0, (tUnit / 0.52).clamp(0.0, 1.0))!;
+                      : ui.lerpDouble(
+                          5.0,
+                          0.0,
+                          (tUnit / 0.52).clamp(0.0, 1.0),
+                        )!;
 
                   final iconOpacity = morphController.isClosing
                       ? (1.0 - (tUnit / 0.30)).clamp(0.0, 1.0)
                       : (1.0 - (tUnit / 0.24)).clamp(0.0, 1.0);
-                  final iconScale = ui.lerpDouble(1.0, 0.72, (tUnit / 0.30).clamp(0.0, 1.0))!;
+                  final iconScale = ui.lerpDouble(
+                    1.0,
+                    0.72,
+                    (tUnit / 0.30).clamp(0.0, 1.0),
+                  )!;
 
                   Widget innerContent = InheritedGlassSurfaceStyle(
                     surfaceStyle: GlassSurfaceStyle.solid,
-                    child: Material(
-                      type: MaterialType.transparency,
+                    child: DefaultTextStyle(
+                      style: baseTextStyle,
                       child: OverflowBox(
                         alignment: cornerAlignment,
                         minWidth: safeTargetW,
                         maxWidth: safeTargetW,
                         minHeight: 0,
-                        maxHeight: fitContentHeight ? effectiveMaxH : safeTargetH,
+                        maxHeight:
+                            fitContentHeight ? effectiveMaxH : safeTargetH,
                         child: Transform.scale(
                           scale: contentScale,
                           alignment: cornerAlignment,
@@ -384,7 +426,7 @@ class GlassMorphOverlayFrame extends StatelessWidget {
                     ),
                   );
 
-                  if (blurSigma > 0.08) {
+                  if (!reduceTransparency && blurSigma > 0.08) {
                     innerContent = ImageFiltered(
                       imageFilter: ui.ImageFilter.blur(
                         sigmaX: blurSigma,
@@ -410,7 +452,8 @@ class GlassMorphOverlayFrame extends StatelessWidget {
                           children: [
                             innerContent,
                             Positioned(
-                              left: effectiveTriggerRect.left - platterRect.left,
+                              left:
+                                  effectiveTriggerRect.left - platterRect.left,
                               top: effectiveTriggerRect.top - platterRect.top,
                               width: effectiveTriggerRect.width,
                               height: effectiveTriggerRect.height,
@@ -428,42 +471,56 @@ class GlassMorphOverlayFrame extends StatelessWidget {
                         )
                       : innerContent;
 
+                  final platterShape = LiquidRoundedSuperellipse(
+                    borderRadius: platterRadius,
+                  );
+
+                  final stack = Stack(
+                    fit: StackFit.expand,
+                    clipBehavior: Clip.none,
+                    children: [
+                      if (showDismissBarrier)
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: onDismiss,
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      Positioned(
+                        left: platterRect.left,
+                        top: platterRect.top,
+                        width: platterRect.width,
+                        height: platterRect.height,
+                        child: Semantics(
+                          container: true,
+                          label: semanticLabel,
+                          child: reduceTransparency
+                              ? Opacity(
+                                  opacity: tUnit,
+                                  child: _buildOpaquePlatter(
+                                    shape: platterShape,
+                                    spec: spec,
+                                    child: platterBody,
+                                  ),
+                                )
+                              : LiquidGlass.grouped(
+                                  shape: platterShape,
+                                  appearance: spec.appearance,
+                                  shadows: spec.shadows,
+                                  clipBehavior: contentClipBehavior,
+                                  child: platterBody,
+                                ),
+                        ),
+                      ),
+                    ],
+                  );
+
+                  if (reduceTransparency) return stack;
                   return GlassLayer(
                     role: role,
                     blendAmount: 0.0,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      clipBehavior: Clip.none,
-                      children: [
-                        if (showDismissBarrier)
-                          Positioned.fill(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: onDismiss,
-                              child: const SizedBox.expand(),
-                            ),
-                          ),
-                        Positioned(
-                          left: platterRect.left,
-                          top: platterRect.top,
-                          width: platterRect.width,
-                          height: platterRect.height,
-                          child: Semantics(
-                            container: true,
-                            label: semanticLabel,
-                            child: LiquidGlass.grouped(
-                              shape: LiquidRoundedSuperellipse(
-                                borderRadius: platterRadius,
-                              ),
-                              appearance: spec.appearance,
-                              shadows: spec.shadows,
-                              clipBehavior: contentClipBehavior,
-                              child: platterBody,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    child: stack,
                   );
                 }
 
@@ -472,12 +529,15 @@ class GlassMorphOverlayFrame extends StatelessWidget {
 
                 final anchorVis = morphFromZero
                     ? 0.0
-                    : (state.anchorScale * (morphController.isClosing ? 0.92 : 1.0))
+                    : (state.anchorScale *
+                            (morphController.isClosing ? 0.92 : 1.0))
                         .clamp(0.0, 1.0);
                 final anchorW =
                     math.max(8.0, effectiveTriggerRect.width * safeAnchorScale);
-                final anchorH =
-                    math.max(8.0, effectiveTriggerRect.height * safeAnchorScale);
+                final anchorH = math.max(
+                  8.0,
+                  effectiveTriggerRect.height * safeAnchorScale,
+                );
                 final anchorLeft = effectiveTriggerRect.center.dx +
                     state.pushDx -
                     anchorW / 2;
@@ -489,7 +549,8 @@ class GlassMorphOverlayFrame extends StatelessWidget {
                 Rect platterRect;
                 double platterRadius;
                 if (morphController.isClosing) {
-                  final rawClosing = LiquidMorphPhysics.computeClosingPlatterRect(
+                  final rawClosing =
+                      LiquidMorphPhysics.computeClosingPlatterRect(
                     pivot: effectiveTriggerRect.center,
                     restingRect: targetRect,
                     platterScale: state.platterScale,
@@ -541,8 +602,8 @@ class GlassMorphOverlayFrame extends StatelessWidget {
 
                 Widget innerContent = InheritedGlassSurfaceStyle(
                   surfaceStyle: GlassSurfaceStyle.solid,
-                  child: Material(
-                    type: MaterialType.transparency,
+                  child: DefaultTextStyle(
+                    style: baseTextStyle,
                     child: OverflowBox(
                       alignment: Alignment.topCenter,
                       minWidth: safeTargetW,
@@ -567,7 +628,7 @@ class GlassMorphOverlayFrame extends StatelessWidget {
                   ),
                 );
 
-                if (state.contentBlurSigma > 0.08) {
+                if (!reduceTransparency && state.contentBlurSigma > 0.08) {
                   innerContent = ImageFiltered(
                     imageFilter: ui.ImageFilter.blur(
                       sigmaX: state.contentBlurSigma,
@@ -580,6 +641,46 @@ class GlassMorphOverlayFrame extends StatelessWidget {
                   innerContent = Opacity(
                     opacity: state.contentOpacity.clamp(0.0, 1.0),
                     child: innerContent,
+                  );
+                }
+
+                final platterShape = LiquidRoundedSuperellipse(
+                  borderRadius: platterRadius,
+                );
+
+                if (reduceTransparency) {
+                  return Stack(
+                    fit: StackFit.expand,
+                    clipBehavior: Clip.none,
+                    children: [
+                      if (showDismissBarrier)
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: onDismiss,
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      if (state.isPlatterActive)
+                        Positioned(
+                          left: platterRect.left,
+                          top: platterRect.top,
+                          width: platterRect.width,
+                          height: platterRect.height,
+                          child: Semantics(
+                            container: true,
+                            label: semanticLabel,
+                            child: Opacity(
+                              opacity: state.platterOpacity.clamp(0.0, 1.0),
+                              child: _buildOpaquePlatter(
+                                shape: platterShape,
+                                spec: spec,
+                                child: innerContent,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   );
                 }
 
@@ -637,9 +738,7 @@ class GlassMorphOverlayFrame extends StatelessWidget {
                               child: LiquidGlassVisibility(
                                 visibility: state.platterOpacity.clamp(0.0, 1.0),
                                 child: LiquidGlass.grouped(
-                                  shape: LiquidRoundedSuperellipse(
-                                    borderRadius: platterRadius,
-                                  ),
+                                  shape: platterShape,
                                   appearance: spec.appearance,
                                   shadows: spec.shadows,
                                   clipBehavior: contentClipBehavior,
@@ -680,7 +779,7 @@ class _OpenMorphSpringCurve extends Curve {
 /// Flutter counterpart to SwiftUI's `GlassEffectContainer` + `.glassEffectID`.
 ///
 /// Smoothly animates size, corner radius, and content crossfade in-place inside
-/// a single [LiquidGlass] surface using [AnimatedSize] with a spring curve
+/// a single [GlassContainer] surface using [AnimatedSize] with a spring curve
 /// derived from [LiquidMorphPhysics.openSpring], without wrapping glass in
 /// `Opacity`.
 class GlassMorphContainer extends StatelessWidget {
@@ -744,8 +843,8 @@ class GlassMorphContainer extends StatelessWidget {
 
     final innerContent = InheritedGlassSurfaceStyle(
       surfaceStyle: GlassSurfaceStyle.solid,
-      child: Material(
-        type: MaterialType.transparency,
+      child: DefaultTextStyle(
+        style: GlassTheme.defaultTextStyleOf(context),
         child: AnimatedSize(
           duration: effectiveDuration,
           curve: curve,

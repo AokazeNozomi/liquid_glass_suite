@@ -1,13 +1,16 @@
 import 'dart:ui' as ui;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/physics.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
-import 'package:material_ui/material_ui.dart';
 
-import '../theme/glass_presets.dart';
+import '../feedback/glass_feedback.dart';
+import '../surfaces/glass_lens_thumb.dart';
 import '../theme/glass_theme.dart';
 
-/// Continuous iOS 26/27 Liquid Glass slider whose pill thumb transforms into a
-/// clear refractive magnifying lens while pressed or dragged.
+/// Continuous iOS 27 Liquid Glass slider whose pill thumb transforms into a
+/// clear refractive magnifying lens while pressed or dragged, with rubber-band
+/// endpoint stretch and boundary feedback.
 class GlassSlider extends StatefulWidget {
   const GlassSlider({
     super.key,
@@ -23,6 +26,7 @@ class GlassSlider extends StatefulWidget {
     this.thumbWidth = 34,
     this.thumbHeight = 22,
     this.semanticLabel,
+    this.enableHaptics = true,
   }) : assert(max >= min, 'max must be >= min');
 
   /// Current slider value, clamped to `[min, max]`.
@@ -61,17 +65,31 @@ class GlassSlider extends StatefulWidget {
   /// Accessibility label for screen readers.
   final String? semanticLabel;
 
+  /// Emits semantic boundary feedback when reaching [min] or [max].
+  final bool enableHaptics;
+
   @override
   State<GlassSlider> createState() => _GlassSliderState();
 }
 
 class _GlassSliderState extends State<GlassSlider>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
+  static const SpringDescription _overscrollSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 380.0,
+    damping: 28.0,
+  );
+
   late final AnimationController _lensController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 140),
     reverseDuration: const Duration(milliseconds: 220),
   );
+  late final AnimationController _overscrollController =
+      AnimationController.unbounded(vsync: this, value: 0.0);
+
+  // -1 at min, +1 at max, 0 strictly between endpoints.
+  int _lastBoundarySide = 0;
 
   bool get _enabled => widget.onChanged != null;
 
@@ -84,6 +102,7 @@ class _GlassSliderState extends State<GlassSlider>
   @override
   void dispose() {
     _lensController.dispose();
+    _overscrollController.dispose();
     super.dispose();
   }
 
@@ -100,29 +119,74 @@ class _GlassSliderState extends State<GlassSlider>
     }
   }
 
-  double _valueForLocalX(double localX, double width) {
+  void _releaseOverscroll() {
+    _lastBoundarySide = 0;
+    if (_overscrollController.value == 0.0) return;
+    if (GlassTheme.reduceMotionOf(context)) {
+      _overscrollController.value = 0.0;
+      return;
+    }
+    _overscrollController.animateWith(
+      SpringSimulation(_overscrollSpring, _overscrollController.value, 0.0, 0.0),
+    );
+  }
+
+  double _rawNormalizedForLocalX(double localX, double width) {
     final halfThumb = widget.thumbWidth / 2;
     final usable = (width - widget.thumbWidth).clamp(1.0, double.infinity);
-    final t = ((localX - halfThumb) / usable).clamp(0.0, 1.0);
-    return widget.min + (widget.max - widget.min) * t;
+    return (localX - halfThumb) / usable;
+  }
+
+  double _valueFromNormalized(double t) {
+    return widget.min + (widget.max - widget.min) * t.clamp(0.0, 1.0);
+  }
+
+  void _updateFromLocalX(
+    double localX,
+    double totalWidth, {
+    required bool allowOverscroll,
+    bool isStart = false,
+  }) {
+    final rawT = _rawNormalizedForLocalX(localX, totalWidth);
+    final next = _valueFromNormalized(rawT);
+
+    final side = rawT <= 0.0 ? -1 : (rawT >= 1.0 ? 1 : 0);
+    if (side != 0 && side != _lastBoundarySide) {
+      _lastBoundarySide = side;
+      if (widget.enableHaptics) {
+        GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.boundary);
+      }
+    } else if (side == 0) {
+      _lastBoundarySide = 0;
+    }
+
+    if (allowOverscroll && !GlassTheme.reduceMotionOf(context)) {
+      final usable =
+          (totalWidth - widget.thumbWidth).clamp(1.0, double.infinity);
+      final rawPx =
+          (rawT < 0.0 ? rawT : (rawT > 1.0 ? rawT - 1.0 : 0.0)) * usable;
+      final resisted = rawPx == 0.0
+          ? 0.0
+          : (rawPx / (1.0 + rawPx.abs() / 48.0)) * 0.25;
+      _overscrollController.value = resisted;
+    } else if (_overscrollController.value != 0.0) {
+      _overscrollController.value = 0.0;
+    }
+
+    if (isStart) {
+      widget.onChangeStart?.call(next);
+    }
+    widget.onChanged!(next);
   }
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final isDark = brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final theme = GlassTheme.of(context);
-    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final highContrast = GlassTheme.highContrastOf(context);
     final activeColor = widget.activeColor ?? theme.accentColor;
     final inactiveColor = widget.inactiveColor ??
         (isDark ? const Color(0x30FFFFFF) : const Color(0x1F000000));
-
-    final lensSpec = GlassPresets.resolve(
-      brightness: brightness,
-      profile: theme.profile,
-      role: GlassSurfaceRole.clearLens,
-      reduceTransparency: reduceTransparency,
-    );
 
     final controlHeight =
         widget.thumbHeight > 32 ? widget.thumbHeight + 6 : 32.0;
@@ -146,95 +210,83 @@ class _GlassSliderState extends State<GlassSlider>
             onTapDown: _enabled
                 ? (d) {
                     _setLens(true);
-                    final next = _valueForLocalX(d.localPosition.dx, totalWidth);
-                    widget.onChangeStart?.call(next);
-                    widget.onChanged!(next);
+                    _updateFromLocalX(
+                      d.localPosition.dx,
+                      totalWidth,
+                      allowOverscroll: false,
+                      isStart: true,
+                    );
                   }
                 : null,
             onTapUp: _enabled
                 ? (d) {
                     _setLens(false);
-                    widget.onChangeEnd?.call(
-                      _valueForLocalX(d.localPosition.dx, totalWidth),
+                    _releaseOverscroll();
+                    final next = _valueFromNormalized(
+                      _rawNormalizedForLocalX(d.localPosition.dx, totalWidth),
+                    );
+                    widget.onChangeEnd?.call(next);
+                  }
+                : null,
+            onTapCancel: _enabled
+                ? () {
+                    _setLens(false);
+                    _releaseOverscroll();
+                  }
+                : null,
+            onHorizontalDragStart: _enabled
+                ? (d) {
+                    _overscrollController.stop();
+                    _setLens(true);
+                    _updateFromLocalX(
+                      d.localPosition.dx,
+                      totalWidth,
+                      allowOverscroll: true,
+                      isStart: true,
                     );
                   }
                 : null,
-            onTapCancel: _enabled ? () => _setLens(false) : null,
-            onHorizontalDragStart: _enabled
-                ? (d) {
-                    _setLens(true);
-                    final next = _valueForLocalX(d.localPosition.dx, totalWidth);
-                    widget.onChangeStart?.call(next);
-                    widget.onChanged!(next);
-                  }
-                : null,
             onHorizontalDragUpdate: _enabled
-                ? (d) {
-                    final next = _valueForLocalX(d.localPosition.dx, totalWidth);
-                    widget.onChanged!(next);
-                  }
+                ? (d) => _updateFromLocalX(
+                    d.localPosition.dx,
+                    totalWidth,
+                    allowOverscroll: true,
+                  )
                 : null,
             onHorizontalDragEnd: _enabled
                 ? (_) {
                     _setLens(false);
+                    _releaseOverscroll();
                     widget.onChangeEnd?.call(widget.value);
                   }
                 : null,
-            onHorizontalDragCancel: _enabled ? () => _setLens(false) : null,
+            onHorizontalDragCancel: _enabled
+                ? () {
+                    _setLens(false);
+                    _releaseOverscroll();
+                  }
+                : null,
             child: SizedBox(
               width: totalWidth,
               height: controlHeight,
               child: AnimatedBuilder(
-                animation: _lensController,
+                animation: Listenable.merge([
+                  _lensController,
+                  _overscrollController,
+                ]),
                 builder: (context, _) {
                   final lensT =
                       Curves.easeOutCubic.transform(_lensController.value);
+                  final overscroll = _overscrollController.value;
                   final thumbScale = ui.lerpDouble(1.0, 1.14, lensT)!;
                   final thumbLeft = usableWidth * t;
                   final thumbCenterX = thumbLeft + widget.thumbWidth / 2;
                   final trackTop = (controlHeight - widget.trackHeight) / 2;
                   final thumbTop = (controlHeight - widget.thumbHeight) / 2;
-                  final pillShape = LiquidRoundedSuperellipse(
-                    borderRadius: widget.thumbHeight / 2,
-                  );
+                  final stretchAmount =
+                      (overscroll.abs() / totalWidth).clamp(0.0, 0.06);
 
-                  final solidAlpha = (1.0 - lensT * 0.9).clamp(0.0, 1.0);
-                  Widget thumb = DecoratedBox(
-                    decoration: ShapeDecoration(
-                      shape: pillShape,
-                      color: Colors.white.withValues(alpha: solidAlpha),
-                      shadows: [
-                        BoxShadow(
-                          color: const Color(0x36000000)
-                              .withValues(alpha: 0.22 * solidAlpha),
-                          blurRadius: 7,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                  );
-
-                  if (lensT > 0.01) {
-                    thumb = Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        thumb,
-                        LiquidGlassVisibility(
-                          visibility: lensT,
-                          child: LiquidGlass.withOwnLayer(
-                            shape: pillShape,
-                            settings: lensSpec.settings,
-                            appearance: lensSpec.appearance,
-                            shadows: lensSpec.shadows,
-                            fake: reduceTransparency,
-                            child: const SizedBox.expand(),
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-
-                  return Stack(
+                  Widget content = Stack(
                     clipBehavior: Clip.none,
                     children: [
                       Positioned(
@@ -248,6 +300,14 @@ class _GlassSliderState extends State<GlassSlider>
                             borderRadius: BorderRadius.circular(
                               widget.trackHeight / 2,
                             ),
+                            border: highContrast
+                                ? Border.all(
+                                    color: isDark
+                                        ? const Color(0x52FFFFFF)
+                                        : const Color(0x40000000),
+                                    width: 1.0,
+                                  )
+                                : null,
                           ),
                         ),
                       ),
@@ -270,13 +330,40 @@ class _GlassSliderState extends State<GlassSlider>
                         top: thumbTop,
                         width: widget.thumbWidth,
                         height: widget.thumbHeight,
-                        child: Transform.scale(
-                          scale: thumbScale,
-                          child: thumb,
+                        child: GlassLensThumb(
+                          lensProgress: lensT,
+                          shape: LiquidRoundedSuperellipse(
+                            borderRadius: widget.thumbHeight / 2,
+                          ),
+                          restingColor: CupertinoColors.white,
+                          restingShadows: const [
+                            BoxShadow(
+                              color: Color(0x38000000),
+                              blurRadius: 7,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                          scaleX: thumbScale,
+                          scaleY: thumbScale,
                         ),
                       ),
                     ],
                   );
+
+                  if (overscroll != 0.0) {
+                    content = Transform.translate(
+                      offset: Offset(overscroll * 0.5, 0.0),
+                      child: Transform.scale(
+                        alignment: overscroll > 0.0
+                            ? Alignment.centerLeft
+                            : Alignment.centerRight,
+                        scaleX: 1.0 + stretchAmount,
+                        scaleY: 1.0 - stretchAmount * 0.35,
+                        child: content,
+                      ),
+                    );
+                  }
+                  return content;
                 },
               ),
             ),

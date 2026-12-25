@@ -46,52 +46,90 @@ Widget group(BuildContext context) => GlassButtonGroup(
 );
 
 @book.UseCase(name: 'Off', type: GlassSwitch, path: 'Controls')
-Widget toggle(BuildContext context) => switchFixture(false);
+Widget toggle(BuildContext context) => const _SwitchFixture(initial: false);
+
 @book.UseCase(name: 'On', type: GlassSwitch, path: 'Controls')
-Widget selected(BuildContext context) => switchFixture(true);
+Widget selected(BuildContext context) => const _SwitchFixture(initial: true);
+
 @book.UseCase(name: 'Disabled', type: GlassSwitch, path: 'Controls')
 Widget disabled(BuildContext context) =>
     const GlassSwitch(value: true, onChanged: null);
 
-Widget switchFixture(bool initial) {
-  var value = initial;
-  return StatefulBuilder(
-    builder: (_, update) => GlassSwitch(
-      value: value,
-      onChanged: (next) => update(() => value = next),
-    ),
+class _SwitchFixture extends StatefulWidget {
+  const _SwitchFixture({required this.initial});
+
+  final bool initial;
+
+  @override
+  State<_SwitchFixture> createState() => _SwitchFixtureState();
+}
+
+class _SwitchFixtureState extends State<_SwitchFixture> {
+  late bool value = widget.initial;
+
+  @override
+  void didUpdateWidget(_SwitchFixture oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initial != widget.initial) {
+      value = widget.initial;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => GlassSwitch(
+    value: value,
+    onChanged: (next) => setState(() => value = next),
   );
 }
 
 @book.UseCase(name: 'Volume', type: GlassSlider, path: 'Controls')
-Widget slider(BuildContext context) {
-  var value = .45;
-  return SizedBox(
+Widget slider(BuildContext context) => const _SliderFixture();
+
+class _SliderFixture extends StatefulWidget {
+  const _SliderFixture();
+
+  @override
+  State<_SliderFixture> createState() => _SliderFixtureState();
+}
+
+class _SliderFixtureState extends State<_SliderFixture> {
+  var value = 0.45;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
     width: 300,
-    child: StatefulBuilder(
-      builder: (_, update) => GlassSlider(
-        value: value,
-        onChanged: (next) => update(() => value = next),
-      ),
+    child: GlassSlider(
+      value: value,
+      onChanged: (next) => setState(() => value = next),
     ),
   );
 }
 
 @book.UseCase(name: 'Period', type: GlassSegmentedControl, path: 'Controls')
-Widget segments(BuildContext context) {
+Widget segments(BuildContext context) => const _SegmentedControlFixture();
+
+class _SegmentedControlFixture extends StatefulWidget {
+  const _SegmentedControlFixture();
+
+  @override
+  State<_SegmentedControlFixture> createState() =>
+      _SegmentedControlFixtureState();
+}
+
+class _SegmentedControlFixtureState extends State<_SegmentedControlFixture> {
   var value = 1;
-  return SizedBox(
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
     width: 320,
-    child: StatefulBuilder(
-      builder: (_, update) => GlassSegmentedControl(
-        segments: const [
-          GlassSegment(label: 'Day'),
-          GlassSegment(label: 'Week'),
-          GlassSegment(label: 'Year'),
-        ],
-        selectedIndex: value,
-        onSegmentSelected: (next) => update(() => value = next),
-      ),
+    child: GlassSegmentedControl(
+      segments: const [
+        GlassSegment(label: 'Day'),
+        GlassSegment(label: 'Week'),
+        GlassSegment(label: 'Year'),
+      ],
+      selectedIndex: value,
+      onSegmentSelected: (next) => setState(() => value = next),
     ),
   );
 }
@@ -178,6 +216,6 @@ Widget solid(BuildContext context) => InheritedGlassSurfaceStyle(
 
 @book.UseCase(name: 'Accent', type: GlassTheme, path: 'Materials')
 Widget accent(BuildContext context) => GlassTheme(
-  data: const GlassThemeData(accentColor: Colors.orange),
+  data: GlassTheme.of(context).copyWith(accentColor: Colors.orange),
   child: selected(context),
 );

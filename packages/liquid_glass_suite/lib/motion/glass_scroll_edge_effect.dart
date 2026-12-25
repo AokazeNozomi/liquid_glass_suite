@@ -1,6 +1,8 @@
 import 'dart:ui' as ui;
 
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+
+import '../theme/glass_theme.dart';
 
 /// Rendering style for scroll-edge feathering behind floating glass chrome.
 enum GlassScrollEdgeStyle {
@@ -83,10 +85,13 @@ class _GlassScrollEdgeEffectState extends State<GlassScrollEdgeEffect> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
     final tint = isDark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
     final showTop = widget.fadeTop && _topFactor > 0.001;
     final showBottom = widget.fadeBottom && _bottomFactor > 0.001;
+    final effectiveStyle =
+        reduceTransparency ? GlassScrollEdgeStyle.soft : widget.style;
 
     return NotificationListener<ScrollNotification>(
       onNotification: _handleScroll,
@@ -104,7 +109,7 @@ class _GlassScrollEdgeEffectState extends State<GlassScrollEdgeEffect> {
                 child: _ScrollEdgeStrip(
                   isTop: true,
                   factor: _topFactor,
-                  style: widget.style,
+                  style: effectiveStyle,
                   maxSigma: widget.maxSigma,
                   tint: tint,
                   isDark: isDark,
@@ -121,7 +126,7 @@ class _GlassScrollEdgeEffectState extends State<GlassScrollEdgeEffect> {
                 child: _ScrollEdgeStrip(
                   isTop: false,
                   factor: _bottomFactor,
-                  style: widget.style,
+                  style: effectiveStyle,
                   maxSigma: widget.maxSigma,
                   tint: tint,
                   isDark: isDark,

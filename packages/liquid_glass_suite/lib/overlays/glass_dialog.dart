@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../controls/glass_button.dart';
 import '../motion/glass_materialize.dart';
@@ -29,7 +29,7 @@ class GlassDialogAction {
   final Color? tintColor;
 }
 
-/// Materialized floating `38pt` Apple iOS 26/27 Liquid Glass alert dialog.
+/// Materialized floating `38pt` Apple iOS 27.2 Liquid Glass alert dialog.
 class GlassDialog extends StatelessWidget {
   const GlassDialog({
     super.key,
@@ -61,9 +61,13 @@ class GlassDialog extends StatelessWidget {
     Color? barrierColor,
     bool useRootNavigator = true,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final glassTheme = GlassTheme.maybeOf(context);
     final effectiveBarrier = barrierColor ??
         (isDark ? const Color(0x6B000000) : const Color(0x3D000000));
+
+    Widget wrapTheme(Widget child) =>
+        glassTheme != null ? GlassTheme(data: glassTheme, child: child) : child;
 
     return showGeneralDialog<T>(
       context: context,
@@ -72,49 +76,64 @@ class GlassDialog extends StatelessWidget {
       barrierColor: effectiveBarrier,
       useRootNavigator: useRootNavigator,
       transitionDuration: const Duration(milliseconds: 280),
-      pageBuilder: (dialogCtx, _, _) => SafeArea(
-        child: Center(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              20,
-              20,
-              20 + MediaQuery.viewInsetsOf(dialogCtx).bottom,
-            ),
-            child: GlassDialog(
-              title: title,
-              message: message,
-              content: content,
-              actions: actions,
-              maxWidth: maxWidth,
-              borderRadius: borderRadius,
+      pageBuilder: (dialogCtx, _, _) => wrapTheme(
+        SafeArea(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                20,
+                20,
+                20 + MediaQuery.viewInsetsOf(dialogCtx).bottom,
+              ),
+              child: GlassDialog(
+                title: title,
+                message: message,
+                content: content,
+                actions: actions,
+                maxWidth: maxWidth,
+                borderRadius: borderRadius,
+              ),
             ),
           ),
         ),
       ),
-      transitionBuilder: (_, anim, _, child) => GlassMaterializeTransition(
-        animation: CurvedAnimation(
+      transitionBuilder: (transitionCtx, anim, _, child) {
+        final curved = CurvedAnimation(
           parent: anim,
           curve: Curves.easeOutCubic,
           reverseCurve: Curves.easeInCubic,
-        ),
-        scaleFrom: 1.08,
-        child: child,
-      ),
+        );
+        final reduceTransparency =
+            glassTheme?.reduceTransparency ??
+            GlassTheme.reduceTransparencyOf(transitionCtx);
+        if (reduceTransparency) {
+          return FadeTransition(opacity: curved, child: child);
+        }
+        return GlassMaterializeTransition(
+          animation: curved,
+          scaleFrom: 1.08,
+          child: child,
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final brightness = GlassTheme.brightnessOf(context);
     final isDark = brightness == Brightness.dark;
     final theme = GlassTheme.of(context);
     final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final highContrast = GlassTheme.highContrastOf(context);
+    final baseTextStyle = GlassTheme.defaultTextStyleOf(context);
     final spec = GlassPresets.resolve(
       brightness: brightness,
       profile: theme.profile,
       role: GlassSurfaceRole.dialog,
+      tintAmount: theme.tintAmount,
       reduceTransparency: reduceTransparency,
+      highContrast: highContrast,
     );
 
     final labelPrimary =
@@ -125,6 +144,7 @@ class GlassDialog extends StatelessWidget {
     final stacked = actions.length > 2;
     final buttonRadius = math.max(18.0, borderRadius - 16.0);
     final buttonShape = LiquidRoundedSuperellipse(borderRadius: buttonRadius);
+    final dialogShape = LiquidRoundedSuperellipse(borderRadius: borderRadius);
 
     Widget buildActionButton(GlassDialogAction action) {
       final isProminent = action.isPrimary || action.isDestructive;
@@ -144,82 +164,103 @@ class GlassDialog extends StatelessWidget {
       );
     }
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      child: LiquidGlass.withOwnLayer(
-        shape: LiquidRoundedSuperellipse(borderRadius: borderRadius),
-        settings: spec.settings,
-        appearance: spec.appearance,
-        shadows: spec.shadows,
-        fake: reduceTransparency,
-        clipBehavior: Clip.antiAlias,
-        child: InheritedGlassSurfaceStyle(
-          surfaceStyle: GlassSurfaceStyle.solid,
-          child: Material(
-            type: MaterialType.transparency,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (title != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
-                      child: Text(
-                        title!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.35,
-                          color: labelPrimary,
-                        ),
-                      ),
+    final inner = InheritedGlassSurfaceStyle(
+      surfaceStyle: GlassSurfaceStyle.solid,
+      child: DefaultTextStyle(
+        style: baseTextStyle,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (title != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+                  child: Text(
+                    title!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.35,
+                      color: labelPrimary,
+                      decoration: TextDecoration.none,
                     ),
-                  if (message != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-                      child: Text(
-                        message!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.35,
-                          color: labelSecondary,
-                        ),
-                      ),
+                  ),
+                ),
+              if (message != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+                  child: Text(
+                    message!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.35,
+                      color: labelSecondary,
+                      decoration: TextDecoration.none,
                     ),
-                  ?content,
-                  if (actions.isNotEmpty) ...[
-                    const SizedBox(height: 18),
-                    if (stacked)
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var i = 0; i < actions.length; i++) ...[
-                            if (i > 0) const SizedBox(height: 8),
-                            buildActionButton(actions[i]),
-                          ],
-                        ],
-                      )
-                    else
-                      Row(
-                        children: [
-                          for (var i = 0; i < actions.length; i++) ...[
-                            if (i > 0) const SizedBox(width: 8),
-                            Expanded(child: buildActionButton(actions[i])),
-                          ],
-                        ],
-                      ),
-                  ],
-                ],
-              ),
-            ),
+                  ),
+                ),
+              ?content,
+              if (actions.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                if (stacked)
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < actions.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 8),
+                        buildActionButton(actions[i]),
+                      ],
+                    ],
+                  )
+                else
+                  Row(
+                    children: [
+                      for (var i = 0; i < actions.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        Expanded(child: buildActionButton(actions[i])),
+                      ],
+                    ],
+                  ),
+              ],
+            ],
           ),
         ),
       ),
+    );
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: reduceTransparency
+          ? DecoratedBox(
+              decoration: ShapeDecoration(
+                shape: dialogShape.copyWith(
+                  side: BorderSide(
+                    color: spec.borderColor,
+                    width: spec.borderWidth,
+                  ),
+                ),
+                color: spec.opaqueFillColor,
+                shadows: spec.shadows,
+              ),
+              child: ClipPath(
+                clipper: ShapeBorderClipper(shape: dialogShape),
+                child: inner,
+              ),
+            )
+          : LiquidGlass.withOwnLayer(
+              shape: dialogShape,
+              settings: spec.settings,
+              appearance: spec.appearance,
+              shadows: spec.shadows,
+              fake: false,
+              clipBehavior: Clip.antiAlias,
+              child: inner,
+            ),
     );
   }
 }
@@ -239,7 +280,7 @@ class GlassConfirmationDialogAction {
   final VoidCallback onPressed;
 }
 
-/// Shows an iOS 26/27 confirmation menu/sheet:
+/// Shows an iOS 27.2 confirmation menu/sheet:
 /// - When [morphFromRect] is provided, morphs directly from that rect via the
 ///   dual-blob SDF metaball overlay engine clamped inside the viewport.
 /// - Otherwise presents a materialized floating action sheet with a Cancel pill.
@@ -263,39 +304,54 @@ Future<void> showGlassConfirmationDialog({
     );
   }
 
+  final glassTheme = GlassTheme.maybeOf(context);
+  Widget wrapTheme(Widget child) =>
+      glassTheme != null ? GlassTheme(data: glassTheme, child: child) : child;
+
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: barrierDismissible,
     barrierLabel: 'Dismiss confirmation',
-    barrierColor: Theme.of(context).brightness == Brightness.dark
+    barrierColor: GlassTheme.brightnessOf(context) == Brightness.dark
         ? const Color(0x6B000000)
         : const Color(0x3D000000),
     transitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (dialogCtx, _, _) => SafeArea(
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-          child: _ConfirmationPlatter(
-            title: title,
-            message: message,
-            actions: actions,
-            cancelLabel: cancelLabel,
-            onDismiss: () => Navigator.of(dialogCtx).maybePop(),
+    pageBuilder: (dialogCtx, _, _) => wrapTheme(
+      SafeArea(
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+            child: _ConfirmationPlatter(
+              title: title,
+              message: message,
+              actions: actions,
+              cancelLabel: cancelLabel,
+              onDismiss: () => Navigator.of(dialogCtx).maybePop(),
+            ),
           ),
         ),
       ),
     ),
-    transitionBuilder: (_, anim, _, child) => GlassMaterializeTransition(
-      animation: CurvedAnimation(
+    transitionBuilder: (transitionCtx, anim, _, child) {
+      final curved = CurvedAnimation(
         parent: anim,
         curve: Curves.easeOutCubic,
         reverseCurve: Curves.easeInCubic,
-      ),
-      alignment: Alignment.bottomCenter,
-      scaleFrom: 1.06,
-      child: child,
-    ),
+      );
+      final reduceTransparency =
+          glassTheme?.reduceTransparency ??
+          GlassTheme.reduceTransparencyOf(transitionCtx);
+      if (reduceTransparency) {
+        return FadeTransition(opacity: curved, child: child);
+      }
+      return GlassMaterializeTransition(
+        animation: curved,
+        alignment: Alignment.bottomCenter,
+        scaleFrom: 1.06,
+        child: child,
+      );
+    },
   );
 }
 
@@ -325,7 +381,7 @@ Future<void> _showMorphedConfirmationMenu({
       onRemoved: () {
         if (removed) return;
         removed = true;
-        entry.remove();
+        if (entry.mounted) entry.remove();
         if (!completer.isCompleted) completer.complete();
       },
     ),
@@ -422,7 +478,7 @@ class _MorphedConfirmationOverlayHostState
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final labelPrimary =
         isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B);
     final labelSecondary =
@@ -455,12 +511,17 @@ class _MorphedConfirmationOverlayHostState
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
                           color: labelPrimary,
+                          decoration: TextDecoration.none,
                         ),
                       ),
                     if (widget.message != null)
                       Text(
                         widget.message!,
-                        style: TextStyle(fontSize: 12, color: labelSecondary),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: labelSecondary,
+                          decoration: TextDecoration.none,
+                        ),
                       ),
                   ],
                 ),
@@ -495,20 +556,91 @@ class _ConfirmationPlatter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final brightness = GlassTheme.brightnessOf(context);
     final isDark = brightness == Brightness.dark;
     final theme = GlassTheme.of(context);
     final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final highContrast = GlassTheme.highContrastOf(context);
+    final baseTextStyle = GlassTheme.defaultTextStyleOf(context);
     final spec = GlassPresets.resolve(
       brightness: brightness,
       profile: theme.profile,
       role: GlassSurfaceRole.dialog,
+      tintAmount: theme.tintAmount,
       reduceTransparency: reduceTransparency,
+      highContrast: highContrast,
     );
     final labelPrimary =
         isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B);
     final labelSecondary =
         isDark ? const Color(0xFFA6A6AE) : const Color(0xFF5A5D66);
+
+    const platterShape = LiquidRoundedSuperellipse(borderRadius: 34);
+
+    final inner = InheritedGlassSurfaceStyle(
+      surfaceStyle: GlassSurfaceStyle.solid,
+      child: DefaultTextStyle(
+        style: baseTextStyle,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (title != null || message != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
+                  child: Column(
+                    children: [
+                      if (title != null)
+                        Text(
+                          title!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: labelPrimary,
+                            decoration: TextDecoration.none,
+                          ),
+                        ),
+                      if (message != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          message!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: labelSecondary,
+                            decoration: TextDecoration.none,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              for (final action in actions)
+                _ConfirmationRow(
+                  action: action,
+                  isDark: isDark,
+                  onTap: () {
+                    onDismiss();
+                    action.onPressed();
+                  },
+                ),
+              const SizedBox(height: 8),
+              GlassButton(
+                label: cancelLabel,
+                height: 44,
+                width: double.infinity,
+                shape: const LiquidRoundedSuperellipse(borderRadius: 22),
+                surfaceStyle: GlassSurfaceStyle.solid,
+                onTap: onDismiss,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
 
     return CallbackShortcuts(
       bindings: {
@@ -516,76 +648,32 @@ class _ConfirmationPlatter extends StatelessWidget {
       },
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),
-        child: LiquidGlass.withOwnLayer(
-          shape: const LiquidRoundedSuperellipse(borderRadius: 34),
-          settings: spec.settings,
-          appearance: spec.appearance,
-          shadows: spec.shadows,
-          fake: reduceTransparency,
-          clipBehavior: Clip.antiAlias,
-          child: InheritedGlassSurfaceStyle(
-            surfaceStyle: GlassSurfaceStyle.solid,
-            child: Material(
-              type: MaterialType.transparency,
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (title != null || message != null)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
-                        child: Column(
-                          children: [
-                            if (title != null)
-                              Text(
-                                title!,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: labelPrimary,
-                                ),
-                              ),
-                            if (message != null) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                message!,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: labelSecondary,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    for (final action in actions)
-                      _ConfirmationRow(
-                        action: action,
-                        isDark: isDark,
-                        onTap: () {
-                          onDismiss();
-                          action.onPressed();
-                        },
-                      ),
-                    const SizedBox(height: 8),
-                    GlassButton(
-                      label: cancelLabel,
-                      height: 44,
-                      width: double.infinity,
-                      shape: const LiquidRoundedSuperellipse(borderRadius: 22),
-                      surfaceStyle: GlassSurfaceStyle.solid,
-                      onTap: onDismiss,
+        child: reduceTransparency
+            ? DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: platterShape.copyWith(
+                    side: BorderSide(
+                      color: spec.borderColor,
+                      width: spec.borderWidth,
                     ),
-                  ],
+                  ),
+                  color: spec.opaqueFillColor,
+                  shadows: spec.shadows,
                 ),
+                child: ClipPath(
+                  clipper: const ShapeBorderClipper(shape: platterShape),
+                  child: inner,
+                ),
+              )
+            : LiquidGlass.withOwnLayer(
+                shape: platterShape,
+                settings: spec.settings,
+                appearance: spec.appearance,
+                shadows: spec.shadows,
+                fake: false,
+                clipBehavior: Clip.antiAlias,
+                child: inner,
               ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -607,11 +695,13 @@ class _ConfirmationRow extends StatefulWidget {
 }
 
 class _ConfirmationRowState extends State<_ConfirmationRow> {
+  static const Color _transparent = Color(0x00000000);
   bool _hovered = false;
   bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = GlassTheme.reduceMotionOf(context);
     final fg = widget.action.isDestructive
         ? const Color(0xFFFF453A)
         : (widget.isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B));
@@ -619,7 +709,7 @@ class _ConfirmationRowState extends State<_ConfirmationRow> {
         ? (widget.isDark ? const Color(0x28FFFFFF) : const Color(0x18000000))
         : (_hovered
             ? (widget.isDark ? const Color(0x18FFFFFF) : const Color(0x0E000000))
-            : Colors.transparent);
+            : _transparent);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -632,7 +722,9 @@ class _ConfirmationRowState extends State<_ConfirmationRow> {
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 90),
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 90),
           constraints: const BoxConstraints(minHeight: 42),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: ShapeDecoration(
@@ -659,6 +751,7 @@ class _ConfirmationRowState extends State<_ConfirmationRow> {
                     fontSize: 14.5,
                     fontWeight: FontWeight.w500,
                     color: fg,
+                    decoration: TextDecoration.none,
                   ),
                 ),
               ),

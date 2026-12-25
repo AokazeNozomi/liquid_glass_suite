@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../theme/glass_presets.dart';
 import '../theme/glass_theme.dart';
@@ -29,7 +29,7 @@ enum GlassSheetMode {
   persistent,
 }
 
-/// Floating `38pt` Apple iOS 26/27 Liquid Glass modal sheet backed by
+/// Floating `38pt` Apple iOS 27.2 Liquid Glass modal sheet backed by
 /// [LiquidGlass.withOwnLayer] + [LiquidGlassVisibility] with rubber-band drag
 /// physics and automatic `InheritedGlassSurfaceStyle(solid)`.
 class GlassModalSheet extends StatefulWidget {
@@ -74,7 +74,8 @@ class GlassModalSheet extends StatefulWidget {
     bool useRootNavigator = true,
   }) {
     final canDismiss = isDismissible && mode == GlassSheetMode.dismissible;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final glassTheme = GlassTheme.maybeOf(context);
     final effectiveBarrier = barrierColor ??
         (isDark ? const Color(0x6B000000) : const Color(0x3D000000));
 
@@ -90,6 +91,7 @@ class GlassModalSheet extends StatefulWidget {
         horizontalMargin: horizontalMargin,
         bottomMargin: bottomMargin,
         barrierColor: effectiveBarrier,
+        glassTheme: glassTheme,
       ),
     );
   }
@@ -121,7 +123,6 @@ class _GlassModalSheetState extends State<GlassModalSheet>
   void _handleVerticalDragUpdate(DragUpdateDetails details) {
     final raw = _dragOffsetController.value + details.delta.dy;
     if (raw < 0) {
-      // Rubber-band resistance when pulling upward past rest.
       final resisted = -raw.abs() / (1.0 + raw.abs() / 120.0);
       _dragOffsetController.value = resisted;
     } else if (_canDismiss) {
@@ -143,6 +144,10 @@ class _GlassModalSheetState extends State<GlassModalSheet>
       }
       return;
     }
+    if (GlassTheme.reduceMotionOf(context)) {
+      _dragOffsetController.value = 0.0;
+      return;
+    }
     _dragOffsetController.animateWith(
       SpringSimulation(_snapSpring, offset, 0.0, velocity / 600.0),
     );
@@ -150,15 +155,19 @@ class _GlassModalSheetState extends State<GlassModalSheet>
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final brightness = GlassTheme.brightnessOf(context);
     final isDark = brightness == Brightness.dark;
     final theme = GlassTheme.of(context);
     final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final highContrast = GlassTheme.highContrastOf(context);
+    final baseTextStyle = GlassTheme.defaultTextStyleOf(context);
     final spec = GlassPresets.resolve(
       brightness: brightness,
       profile: theme.profile,
       role: GlassSurfaceRole.sheet,
+      tintAmount: theme.tintAmount,
       reduceTransparency: reduceTransparency,
+      highContrast: highContrast,
     );
 
     final media = MediaQuery.of(context);
@@ -183,10 +192,10 @@ class _GlassModalSheetState extends State<GlassModalSheet>
     final radius = math.min(widget.topBorderRadius, widget.bottomBorderRadius);
     final sheetShape = LiquidRoundedSuperellipse(borderRadius: radius);
 
-    Widget content = InheritedGlassSurfaceStyle(
+    final Widget content = InheritedGlassSurfaceStyle(
       surfaceStyle: GlassSurfaceStyle.solid,
-      child: Material(
-        type: MaterialType.transparency,
+      child: DefaultTextStyle(
+        style: baseTextStyle,
         child: Column(
           mainAxisSize:
               fixedHeight == null ? MainAxisSize.min : MainAxisSize.max,
@@ -229,15 +238,32 @@ class _GlassModalSheetState extends State<GlassModalSheet>
       ),
       child: SizedBox(
         height: fixedHeight,
-        child: LiquidGlass.withOwnLayer(
-          shape: sheetShape,
-          settings: spec.settings,
-          appearance: spec.appearance,
-          shadows: spec.shadows,
-          fake: reduceTransparency,
-          clipBehavior: Clip.antiAlias,
-          child: content,
-        ),
+        child: reduceTransparency
+            ? DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: sheetShape.copyWith(
+                    side: BorderSide(
+                      color: spec.borderColor,
+                      width: spec.borderWidth,
+                    ),
+                  ),
+                  color: spec.opaqueFillColor,
+                  shadows: spec.shadows,
+                ),
+                child: ClipPath(
+                  clipper: ShapeBorderClipper(shape: sheetShape),
+                  child: content,
+                ),
+              )
+            : LiquidGlass.withOwnLayer(
+                shape: sheetShape,
+                settings: spec.settings,
+                appearance: spec.appearance,
+                shadows: spec.shadows,
+                fake: false,
+                clipBehavior: Clip.antiAlias,
+                child: content,
+              ),
       ),
     );
 
@@ -245,9 +271,15 @@ class _GlassModalSheetState extends State<GlassModalSheet>
       behavior: HitTestBehavior.translucent,
       onVerticalDragUpdate: _handleVerticalDragUpdate,
       onVerticalDragEnd: _handleVerticalDragEnd,
-      onVerticalDragCancel: () => _dragOffsetController.animateWith(
-        SpringSimulation(_snapSpring, _dragOffsetController.value, 0.0, 0.0),
-      ),
+      onVerticalDragCancel: () {
+        if (GlassTheme.reduceMotionOf(context)) {
+          _dragOffsetController.value = 0.0;
+          return;
+        }
+        _dragOffsetController.animateWith(
+          SpringSimulation(_snapSpring, _dragOffsetController.value, 0.0, 0.0),
+        );
+      },
       child: sheet,
     );
 
@@ -276,6 +308,7 @@ class _GlassModalSheetRoute<T> extends PopupRoute<T> {
     required this.horizontalMargin,
     required this.bottomMargin,
     required this._barrierColor,
+    required this.glassTheme,
   });
 
   final WidgetBuilder builder;
@@ -288,6 +321,7 @@ class _GlassModalSheetRoute<T> extends PopupRoute<T> {
   final double horizontalMargin;
   final double bottomMargin;
   final Color _barrierColor;
+  final GlassThemeData? glassTheme;
 
   @override
   Color? get barrierColor => _barrierColor;
@@ -312,9 +346,10 @@ class _GlassModalSheetRoute<T> extends PopupRoute<T> {
   ) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     final viewInsetBottom = MediaQuery.viewInsetsOf(context).bottom;
-    final bottomPad = math.max(bottomMargin, safeBottom > 0 ? safeBottom : bottomMargin);
+    final bottomPad =
+        math.max(bottomMargin, safeBottom > 0 ? safeBottom : bottomMargin);
 
-    return CallbackShortcuts(
+    final page = CallbackShortcuts(
       bindings: isDismissible
           ? {
               const SingleActivator(LogicalKeyboardKey.escape): () =>
@@ -348,6 +383,7 @@ class _GlassModalSheetRoute<T> extends PopupRoute<T> {
         ),
       ),
     );
+    return glassTheme != null ? GlassTheme(data: glassTheme!, child: page) : page;
   }
 
   @override
@@ -362,10 +398,16 @@ class _GlassModalSheetRoute<T> extends PopupRoute<T> {
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
-    final reduceMotion = GlassTheme.reduceMotionOf(context);
+    final reduceMotion =
+        glassTheme?.reduceMotion ?? GlassTheme.reduceMotionOf(context);
+    final reduceTransparency =
+        glassTheme?.reduceTransparency ??
+        GlassTheme.reduceTransparencyOf(context);
     final vis = curved.value.clamp(0.0, 1.0);
     if (reduceMotion) {
-      return LiquidGlassVisibility(visibility: vis, child: child);
+      return reduceTransparency
+          ? FadeTransition(opacity: curved, child: child)
+          : LiquidGlassVisibility(visibility: vis, child: child);
     }
     final slideY = (1.0 - curved.value) * 96.0;
     final scale = 0.96 + 0.04 * curved.value;
@@ -374,10 +416,15 @@ class _GlassModalSheetRoute<T> extends PopupRoute<T> {
       child: Transform.scale(
         scale: scale,
         alignment: Alignment.bottomCenter,
-        child: LiquidGlassVisibility(
-          visibility: (curved.value * 1.15).clamp(0.0, 1.0),
-          child: child,
-        ),
+        child: reduceTransparency
+            ? Opacity(
+                opacity: (curved.value * 1.15).clamp(0.0, 1.0),
+                child: child,
+              )
+            : LiquidGlassVisibility(
+                visibility: (curved.value * 1.15).clamp(0.0, 1.0),
+                child: child,
+              ),
       ),
     );
   }

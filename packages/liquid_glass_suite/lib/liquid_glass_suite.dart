@@ -1,10 +1,26 @@
-export 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
+export 'package:liquid_glass_renderer/liquid_glass_renderer.dart'
+    show
+        GlassGlow,
+        LiquidGlass,
+        LiquidGlassAppearance,
+        LiquidGlassBlendGroup,
+        LiquidGlassCapture,
+        LiquidGlassColorModel,
+        LiquidGlassLayer,
+        LiquidGlassSettings,
+        LiquidGlassVisibility,
+        LiquidOval,
+        LiquidRoundedRectangle,
+        LiquidRoundedSuperellipse,
+        LiquidShape,
+        LiquidStretch;
 
 export 'containers/glass_grouped_section.dart';
 export 'controls/glass_button.dart';
 export 'controls/glass_segmented_control.dart';
 export 'controls/glass_slider.dart';
 export 'controls/glass_switch.dart';
+export 'feedback/glass_feedback.dart';
 export 'inputs/glass_search_bar.dart';
 export 'inputs/glass_text_field.dart';
 export 'motion/glass_materialize.dart';
@@ -17,6 +33,8 @@ export 'overlays/glass_modal_sheet.dart';
 export 'overlays/glass_morph_overlay.dart' show GlassMorphContainer;
 export 'overlays/glass_popover.dart';
 export 'surfaces/glass_container.dart';
+export 'surfaces/glass_lens_thumb.dart';
 export 'theme/glass_layer.dart';
 export 'theme/glass_presets.dart';
+export 'theme/glass_runtime.dart';
 export 'theme/glass_theme.dart';

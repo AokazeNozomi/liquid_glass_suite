@@ -1,6 +1,4 @@
-import 'dart:ui' as ui;
-
-import 'package:flutter/foundation.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:widgetbook/widgetbook.dart';
@@ -11,7 +9,7 @@ import 'environment.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await LiquidGlass.precache();
+  await GlassRuntime.precache();
   runApp(const Catalog());
 }
 
@@ -22,7 +20,7 @@ void main() async {
   },
 )
 class Catalog extends StatelessWidget {
-  const Catalog({super.key, this.initialRoute = "/"});
+  const Catalog({super.key, this.initialRoute = '/'});
   final String initialRoute;
   @override
   Widget build(BuildContext context) => Widgetbook.material(
@@ -34,7 +32,16 @@ class Catalog extends StatelessWidget {
     addons: [
       ViewportAddon(Viewports.all),
       ThemeAddon<ThemeData>(
-        themeBuilder: (_, theme, child) => Theme(data: theme, child: child),
+        themeBuilder: (_, theme, child) => Theme(
+          data: theme,
+          child: CupertinoTheme(
+            data: CupertinoThemeData(brightness: theme.brightness),
+            child: GlassTheme(
+              data: GlassThemeData(brightness: theme.brightness),
+              child: child,
+            ),
+          ),
+        ),
         themes: [
           WidgetbookTheme(name: 'Light', data: ThemeData.light()),
           WidgetbookTheme(name: 'Dark', data: ThemeData.dark()),
@@ -42,6 +49,7 @@ class Catalog extends StatelessWidget {
       ),
       TextScaleAddon(),
       BackgroundAddon(),
+      GlassMaterialAddon(),
       PreferencesAddon(),
       BuilderAddon(
         name: 'Glass',
@@ -54,43 +62,44 @@ class Catalog extends StatelessWidget {
 class CatalogStage extends StatelessWidget {
   const CatalogStage({super.key, required this.child});
   final Widget child;
+
   @override
   Widget build(BuildContext context) {
-    final fallback =
-        MediaQuery.highContrastOf(context) ||
-        kIsWeb ||
-        !ui.ImageFilter.isShaderFilterSupported;
-    return GlassTheme(
-      data: const GlassThemeData(),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(
-          children: [
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 800),
-                  child: child,
+    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final statusLabel = reduceTransparency
+        ? 'Opaque · Reduce Transparency'
+        : GlassRuntime.isNativeGpuReady
+        ? 'Native · Flutter GPU'
+        : 'FakeGlass · fallback';
+
+    return Material(
+      type: MaterialType.transparency,
+      child: Column(
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) => CatalogStageBounds(
+                constraints: constraints,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 800),
+                    child: child,
+                  ),
                 ),
               ),
             ),
-            ColoredBox(
-              color: Theme.of(context).colorScheme.surface,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                child: Text(
-                  fallback
-                      ? 'FakeGlass · fallback'
-                      : 'Native · shader filters supported',
-                  style: Theme.of(context).textTheme.labelSmall,
-                ),
+          ),
+          ColoredBox(
+            color: Theme.of(context).colorScheme.surface,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Text(
+                statusLabel,
+                style: Theme.of(context).textTheme.labelSmall,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

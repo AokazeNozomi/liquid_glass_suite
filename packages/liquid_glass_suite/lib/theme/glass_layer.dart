@@ -1,5 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
-import 'package:material_ui/material_ui.dart';
 
 import 'glass_presets.dart';
 import 'glass_theme.dart';
@@ -7,8 +7,9 @@ import 'glass_theme.dart';
 /// Theme-aware wrapper around [LiquidGlassLayer] with optional SDF blending.
 ///
 /// Resolves [GlassPresets.resolve] from the enclosing [GlassTheme] and
-/// [Theme.of] brightness, and automatically routes to `fake: true` when
-/// [GlassTheme.reduceTransparencyOf] is enabled.
+/// [GlassTheme.brightnessOf]. When Reduce Transparency is active, descendant
+/// suite surfaces render opaque shader-free fills without registering glass
+/// shapes, so this layer performs no backdrop copy or blur.
 class GlassLayer extends StatelessWidget {
   const GlassLayer({
     super.key,
@@ -46,7 +47,7 @@ class GlassLayer extends StatelessWidget {
   /// [child] in a [LiquidGlassBlendGroup].
   final double blendAmount;
 
-  /// Forces the shader-free [FakeGlass] rendering path.
+  /// Forces the `FakeGlass` rendering path (intended for testing or fallback).
   final bool fake;
 
   /// Shares a [BackdropGroup] capture with sibling layers.
@@ -58,14 +59,17 @@ class GlassLayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = GlassTheme.of(context);
-    final brightness = Theme.of(context).brightness;
+    final brightness = GlassTheme.brightnessOf(context);
     final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final highContrast = GlassTheme.highContrastOf(context);
     final spec = GlassPresets.resolve(
       brightness: brightness,
       profile: profile ?? theme.profile,
       role: role,
+      tintAmount: theme.tintAmount,
       tintOverride: tintOverride,
       reduceTransparency: reduceTransparency,
+      highContrast: highContrast,
     );
 
     final effectiveChild = blendAmount > 0
@@ -75,7 +79,7 @@ class GlassLayer extends StatelessWidget {
     return LiquidGlassLayer(
       settings: settings ?? spec.settings,
       defaultAppearance: defaultAppearance ?? spec.appearance,
-      fake: fake || reduceTransparency,
+      fake: fake,
       useBackdropGroup: useBackdropGroup,
       backdropKey: backdropKey,
       child: effectiveChild,
