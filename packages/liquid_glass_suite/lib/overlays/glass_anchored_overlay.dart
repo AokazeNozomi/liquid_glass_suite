@@ -97,7 +97,10 @@ class GlassAnchoredOverlaySession {
         // Entry was already detached by an ancestor overlay teardown.
       }
     }
-    scopeNode?.dispose();
+    if (scopeNode != null) {
+      scopeNode.unfocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) => scopeNode.dispose());
+    }
 
     if (restoreFocus && !_disposed) {
       final previous = _previousFocus;

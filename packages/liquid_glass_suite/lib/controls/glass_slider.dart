@@ -161,10 +161,13 @@ class _GlassSliderState extends State<GlassSlider>
     }
 
     if (allowOverscroll && !GlassTheme.reduceMotionOf(context)) {
-      final raw = rawT < 0.0 ? rawT : (rawT > 1.0 ? rawT - 1.0 : 0.0);
-      final resisted = raw == 0.0
+      final usable =
+          (totalWidth - widget.thumbWidth).clamp(1.0, double.infinity);
+      final rawPx =
+          (rawT < 0.0 ? rawT : (rawT > 1.0 ? rawT - 1.0 : 0.0)) * usable;
+      final resisted = rawPx == 0.0
           ? 0.0
-          : (raw / (1.0 + raw.abs() / 48.0)) * 10.0;
+          : (rawPx / (1.0 + rawPx.abs() / 48.0)) * 0.25;
       _overscrollController.value = resisted;
     } else if (_overscrollController.value != 0.0) {
       _overscrollController.value = 0.0;
