@@ -744,4 +744,86 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'ReaderSettingsPopoverContent wraps itself in a Liquid Glass popover platter standalone with zero AnimatedOpacity, and skips nesting inside solid hosts',
+    (tester) async {
+      final ctrl = ReaderSettingsController();
+      addTearDown(ctrl.dispose);
+
+      for (final isDark in [true, false]) {
+        await tester.pumpWidget(
+          _wrap(
+            Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 316,
+                  child: ReaderSettingsPopoverContent.controlled(
+                    controller: ctrl,
+                  ),
+                ),
+              ),
+            ),
+            dark: isDark,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final hostGlass = find.ancestor(
+          of: find.text('Direction'),
+          matching: find.byType(GlassContainer),
+        );
+        expect(hostGlass, findsOneWidget);
+        final container = tester.widget<GlassContainer>(hostGlass);
+        expect(container.role, equals(GlassSurfaceRole.popover));
+        expect(container.useOwnLayer, isTrue);
+
+        final innerStyle = tester.widget<InheritedGlassSurfaceStyle>(
+          find
+              .descendant(
+                of: hostGlass,
+                matching: find.byType(InheritedGlassSurfaceStyle),
+              )
+              .first,
+        );
+        expect(innerStyle.surfaceStyle, equals(GlassSurfaceStyle.solid));
+
+        expect(
+          find.descendant(
+            of: find.byType(ReaderSettingsPopoverContent),
+            matching: find.byType(AnimatedOpacity),
+          ),
+          findsNothing,
+        );
+      }
+
+      // Inside an existing solid popover host, do not nest a redundant GlassContainer.
+      await tester.pumpWidget(
+        _wrap(
+          Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 316,
+                child: InheritedGlassSurfaceStyle(
+                  surfaceStyle: GlassSurfaceStyle.solid,
+                  child: ReaderSettingsPopoverContent.controlled(
+                    controller: ctrl,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          dark: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(ReaderSettingsPopoverContent),
+          matching: find.byType(GlassContainer),
+        ),
+        findsNothing,
+      );
+    },
+  );
 }

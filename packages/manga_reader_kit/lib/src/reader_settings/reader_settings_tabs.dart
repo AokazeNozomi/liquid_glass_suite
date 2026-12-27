@@ -97,6 +97,7 @@ class ReaderReadingTab extends StatelessWidget {
               height: 36,
               radius: 18,
               count: 3,
+              enabled: !isScroll,
               selectedIndex: layoutMode.index,
               accessibilityLabels: const [
                 'Auto Page Layout',
@@ -105,6 +106,9 @@ class ReaderReadingTab extends StatelessWidget {
               ],
               onSelected: (i) => onLayoutModeChanged(PageLayoutMode.values[i]),
               itemBuilder: (i, selected) {
+                final itemColor = isScroll
+                    ? colors.labelTertiary
+                    : (selected ? fgActive : fgIdle);
                 if (i == 0) {
                   return Text(
                     'Auto',
@@ -112,7 +116,7 @@ class ReaderReadingTab extends StatelessWidget {
                       fontSize: 12.5,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       letterSpacing: -0.15,
-                      color: selected ? fgActive : fgIdle,
+                      color: itemColor,
                     ),
                   );
                 }
@@ -122,7 +126,7 @@ class ReaderReadingTab extends StatelessWidget {
                   child: CustomPaint(
                     painter: SfPageLayoutIconPainter(
                       isDouble: i == 1,
-                      color: selected ? fgActive : fgIdle,
+                      color: itemColor,
                     ),
                   ),
                 );
@@ -140,6 +144,7 @@ class ReaderReadingTab extends StatelessWidget {
               height: 36,
               radius: 18,
               count: 3,
+              enabled: isScroll,
               selectedIndex: pillarbox.index,
               accessibilityLabels: const [
                 'Pillarbox Off',
@@ -147,40 +152,47 @@ class ReaderReadingTab extends StatelessWidget {
                 'Pillarbox 30%',
               ],
               onSelected: (i) => onPillarboxChanged(ReaderPillarbox.values[i]),
-              itemBuilder: (i, selected) => Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 12,
-                    height: 11,
-                    child: CustomPaint(
-                      painter: PillarboxVisualAidPainter(
-                        level: i,
-                        color: selected ? fgActive : fgIdle,
+              itemBuilder: (i, selected) {
+                final itemColor = !isScroll
+                    ? colors.labelTertiary
+                    : (selected ? fgActive : fgIdle);
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 12,
+                      height: 11,
+                      child: CustomPaint(
+                        painter: PillarboxVisualAidPainter(
+                          level: i,
+                          color: itemColor,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      ReaderPillarbox.values[i].label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: selected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: selected ? fgActive : fgIdle,
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        ReaderPillarbox.values[i].label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: itemColor,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                );
+              },
             ),
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
+        const GlassMenuDivider(indent: 4, endIndent: 4),
+        const SizedBox(height: 4),
         ReaderSettingsSwitchRow(
           label: 'Separate Cover',
           value: separateCover,
@@ -239,7 +251,9 @@ class ReaderDisplayTab extends StatelessWidget {
           selected: pageFilter,
           onSelected: onPageFilterChanged,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
+        const GlassMenuDivider(indent: 4, endIndent: 4),
+        const SizedBox(height: 4),
         ReaderSettingsSwitchRow(
           label: 'Crop Borders',
           value: cropBorders,
@@ -354,7 +368,9 @@ class ReaderControlsTab extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
+        const GlassMenuDivider(indent: 4, endIndent: 4),
+        const SizedBox(height: 4),
         ReaderSettingsSwitchRow(
           label: 'Invert Tap Zones',
           value: invertTapZones,

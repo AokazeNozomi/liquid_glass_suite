@@ -21,14 +21,11 @@ class ReaderSettingsTabHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GlassTheme.colorsOf(context);
-    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     return GlassSegmentedControl(
       height: 52,
-      borderRadius: 22,
-      padding: EdgeInsets.zero,
+      borderRadius: 24,
+      padding: const EdgeInsets.all(2.5),
       surfaceStyle: GlassSurfaceStyle.solid,
-      backgroundColor: Colors.transparent,
-      selectedColor: isDark ? const Color(0x2EFFFFFF) : const Color(0xF5FFFFFF),
       selectedIndex: selectedIndex,
       onSegmentSelected: onSelected,
       segments: [
@@ -80,6 +77,7 @@ class ReaderCapsuleSelector extends StatelessWidget {
     required this.itemBuilder,
     this.height = 38,
     this.radius = 19,
+    this.enabled = true,
     this.accessibilityLabels,
   });
 
@@ -89,16 +87,24 @@ class ReaderCapsuleSelector extends StatelessWidget {
   final Widget Function(int index, bool selected) itemBuilder;
   final double height;
   final double radius;
+  final bool enabled;
   final List<String>? accessibilityLabels;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final idx = selectedIndex.clamp(0, count - 1);
-    return GlassSegmentedControl(
+    final control = GlassSegmentedControl(
       height: height,
       borderRadius: radius,
       padding: const EdgeInsets.all(2.5),
       surfaceStyle: GlassSurfaceStyle.solid,
+      backgroundColor: enabled
+          ? null
+          : (isDark ? const Color(0x0DFFFFFF) : const Color(0x0A000000)),
+      selectedColor: enabled
+          ? null
+          : (isDark ? const Color(0x14FFFFFF) : const Color(0x66FFFFFF)),
       selectedIndex: idx,
       onSegmentSelected: onSelected,
       segments: [
@@ -112,6 +118,7 @@ class ReaderCapsuleSelector extends StatelessWidget {
           ),
       ],
     );
+    return enabled ? control : IgnorePointer(ignoring: true, child: control);
   }
 }
 
@@ -122,11 +129,7 @@ class ReaderSettingsQuietLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final colors = GlassTheme.colorsOf(context);
-    final shadows = isDark
-        ? const [Shadow(color: Color(0x66000000), blurRadius: 6)]
-        : null;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
@@ -138,7 +141,6 @@ class ReaderSettingsQuietLabel extends StatelessWidget {
               fontWeight: FontWeight.w600,
               letterSpacing: -0.1,
               color: colors.labelPrimary.withValues(alpha: 0.85),
-              shadows: shadows,
             ),
           ),
           if (trailingValue != null) ...[
@@ -155,7 +157,6 @@ class ReaderSettingsQuietLabel extends StatelessWidget {
                   fontWeight: FontWeight.w500,
                   letterSpacing: -0.1,
                   color: colors.labelSecondary,
-                  shadows: shadows,
                 ),
               ),
             ),
@@ -180,37 +181,24 @@ class ReaderSettingsQuietRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final colors = GlassTheme.colorsOf(context);
-    return IgnorePointer(
-      ignoring: !enabled,
-      child: AnimatedOpacity(
-        duration: const Duration(milliseconds: 180),
-        opacity: enabled ? 1.0 : 0.36,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: -0.15,
-                    color: colors.labelPrimary,
-                    shadows: isDark
-                        ? const [
-                            Shadow(color: Color(0x66000000), blurRadius: 6),
-                          ]
-                        : null,
-                  ),
-                ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
+                letterSpacing: -0.15,
+                color: enabled ? colors.labelPrimary : colors.labelTertiary,
               ),
-              trailing,
-            ],
+            ),
           ),
-        ),
+          IgnorePointer(ignoring: !enabled, child: trailing),
+        ],
       ),
     );
   }
@@ -232,7 +220,6 @@ class ReaderSettingsSwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final colors = GlassTheme.colorsOf(context);
     return Semantics(
       toggled: enabled && value,
@@ -252,11 +239,6 @@ class ReaderSettingsSwitchRow extends StatelessWidget {
                     fontWeight: FontWeight.w500,
                     letterSpacing: -0.15,
                     color: enabled ? colors.labelPrimary : colors.labelTertiary,
-                    shadows: (enabled && isDark)
-                        ? const [
-                            Shadow(color: Color(0x66000000), blurRadius: 6),
-                          ]
-                        : null,
                   ),
                 ),
               ),
@@ -424,45 +406,51 @@ class _ReaderSwatchRow<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final trackFill = GlassTheme.colorsOf(context).trackFill;
-    return Container(
+    final colors = GlassTheme.colorsOf(context);
+    return SizedBox(
       height: 40,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: trackFill,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: items[i] == selected,
-                label: labelBuilder(items[i]),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onSelected(items[i]),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(17),
-                      border: Border.all(
-                        color: items[i] == selected
-                            ? ringColorBuilder(items[i])
-                            : Colors.transparent,
-                        width: 1.8,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: const LiquidRoundedSuperellipse(
+            borderRadius: 20,
+          ).copyWith(side: BorderSide(color: colors.subtleBorder, width: 0.5)),
+          color: colors.trackFill,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) const SizedBox(width: 4),
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: items[i] == selected,
+                    label: labelBuilder(items[i]),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onSelected(items[i]),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(17),
+                          border: Border.all(
+                            color: items[i] == selected
+                                ? ringColorBuilder(items[i])
+                                : Colors.transparent,
+                            width: 1.8,
+                          ),
+                        ),
+                        child: swatchBuilder(items[i], 14),
                       ),
                     ),
-                    child: swatchBuilder(items[i], 14),
                   ),
                 ),
-              ),
-            ),
-          ],
-        ],
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
