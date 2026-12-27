@@ -103,5 +103,54 @@ void main() {
       expect(find.byType(GlassContainer), findsNothing);
       expect(find.text('Night'), findsOneWidget);
     });
+
+    testWidgets('mirrors tap hit-testing, drag delta, and thumb in RTL', (
+      tester,
+    ) async {
+      var selected = 0;
+      await tester.pumpWidget(
+        wrapApp(
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: StatefulBuilder(
+              builder: (context, setState) => SizedBox(
+                width: 300,
+                child: GlassSegmentedControl(
+                  segments: const [
+                    GlassSegment(label: 'First'),
+                    GlassSegment(label: 'Second'),
+                    GlassSegment(label: 'Third'),
+                  ],
+                  selectedIndex: selected,
+                  onSegmentSelected: (i) => setState(() => selected = i),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final rect = tester.getRect(find.byType(GlassSegmentedControl));
+      final thumbAtZero = tester.getRect(find.byType(GlassLensThumb));
+      expect(thumbAtZero.center.dx, greaterThan(rect.center.dx));
+
+      // Tapping the left side in RTL selects the last segment (index 2).
+      await tester.tapAt(Offset(rect.left + 30, rect.center.dy));
+      await tester.pumpAndSettle();
+      expect(selected, 2);
+
+      // Tapping the right side in RTL selects index 0.
+      await tester.tapAt(Offset(rect.right - 30, rect.center.dy));
+      await tester.pumpAndSettle();
+      expect(selected, 0);
+
+      // Dragging left in RTL advances from index 0 toward index 1/2.
+      await tester.drag(
+        find.byType(GlassSegmentedControl),
+        const Offset(-140, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(selected, greaterThan(0));
+    });
   });
 }

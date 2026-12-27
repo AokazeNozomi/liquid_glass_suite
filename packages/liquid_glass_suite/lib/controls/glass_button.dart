@@ -131,13 +131,13 @@ class _GlassButtonState extends State<GlassButton> {
   Widget build(BuildContext context) {
     final brightness = GlassTheme.brightnessOf(context);
     final isDark = brightness == Brightness.dark;
-    final theme = GlassTheme.of(context);
     final reduceMotion = GlassTheme.reduceMotionOf(context);
     final effectiveSurfaceStyle =
         widget.surfaceStyle ?? InheritedGlassSurfaceStyle.of(context);
 
+    final colors = GlassTheme.colorsOf(context);
     final effectiveTint = switch (widget.style) {
-      GlassButtonStyle.prominent => widget.tintColor ?? theme.accentColor,
+      GlassButtonStyle.prominent => widget.tintColor ?? colors.accent,
       GlassButtonStyle.filled => widget.tintColor,
       GlassButtonStyle.plain => null,
     };

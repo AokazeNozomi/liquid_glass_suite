@@ -133,12 +133,22 @@ class _GlassSwitchState extends State<GlassSwitch>
 
   @override
   Widget build(BuildContext context) {
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
     final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final highContrast = GlassTheme.highContrastOf(context);
-    final activeColor = widget.activeColor ?? _defaultActiveGreen;
-    final inactiveColor =
+    final rawActiveColor = widget.activeColor ?? _defaultActiveGreen;
+    final rawInactiveColor =
         widget.inactiveColor ??
         (isDark ? const Color(0x38787880) : const Color(0x2E787880));
+    final activeColor = _enabled
+        ? rawActiveColor
+        : rawActiveColor.withValues(alpha: rawActiveColor.a * 0.5);
+    final inactiveColor = _enabled
+        ? rawInactiveColor
+        : rawInactiveColor.withValues(alpha: rawInactiveColor.a * 0.5);
+    final thumbColor = _enabled
+        ? widget.thumbColor
+        : widget.thumbColor.withValues(alpha: widget.thumbColor.a * 0.5);
 
     final inset = (widget.height * 0.09).clamp(2.0, 3.0);
     final thumbHeight = (widget.height - inset * 2).clamp(10.0, widget.height);
@@ -172,7 +182,10 @@ class _GlassSwitchState extends State<GlassSwitch>
         onHorizontalDragUpdate: _enabled
             ? (details) {
                 if (travel <= 0) return;
-                final next = (_posController.value + details.delta.dx / travel)
+                final logicalDelta = isRtl
+                    ? -details.delta.dx
+                    : details.delta.dx;
+                final next = (_posController.value + logicalDelta / travel)
                     .clamp(0.0, 1.0);
                 _posController.value = next;
               }
@@ -181,13 +194,15 @@ class _GlassSwitchState extends State<GlassSwitch>
             ? (details) {
                 _isDragging = false;
                 _setLens(false);
-                final vx = details.velocity.pixelsPerSecond.dx;
-                final nextVal = vx.abs() > 140
-                    ? vx > 0
+                final logicalVx = isRtl
+                    ? -details.velocity.pixelsPerSecond.dx
+                    : details.velocity.pixelsPerSecond.dx;
+                final nextVal = logicalVx.abs() > 140
+                    ? logicalVx > 0
                     : _posController.value >= 0.5;
                 _animateTo(
                   nextVal ? 1.0 : 0.0,
-                  velocity: (vx / 240).clamp(-5.0, 5.0),
+                  velocity: (logicalVx / 240).clamp(-5.0, 5.0),
                 );
                 if (nextVal != _dragStartValue) {
                   if (widget.enableHaptics) {
@@ -216,7 +231,8 @@ class _GlassSwitchState extends State<GlassSwitch>
                 _lensController.value,
               );
               final trackColor = Color.lerp(inactiveColor, activeColor, t)!;
-              final thumbLeft = inset + travel * t;
+              final visualT = isRtl ? 1.0 - t : t;
+              final thumbLeft = inset + travel * visualT;
               final thumbRadius = thumbHeight / 2;
 
               return Stack(
@@ -249,14 +265,22 @@ class _GlassSwitchState extends State<GlassSwitch>
                       shape: LiquidRoundedSuperellipse(
                         borderRadius: thumbRadius,
                       ),
-                      restingColor: widget.thumbColor,
-                      restingShadows: const [
-                        BoxShadow(
-                          color: Color(0x2E000000),
-                          blurRadius: 6,
-                          offset: Offset(0, 2),
-                        ),
-                      ],
+                      restingColor: thumbColor,
+                      restingShadows: _enabled
+                          ? const [
+                              BoxShadow(
+                                color: Color(0x2E000000),
+                                blurRadius: 6,
+                                offset: Offset(0, 2),
+                              ),
+                            ]
+                          : const [
+                              BoxShadow(
+                                color: Color(0x17000000),
+                                blurRadius: 6,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
                       scaleX: ui.lerpDouble(1.0, 1.12, lensT)!,
                       scaleY: ui.lerpDouble(1.0, 1.14, lensT)!,
                     ),
@@ -269,9 +293,6 @@ class _GlassSwitchState extends State<GlassSwitch>
       ),
     );
 
-    if (!_enabled) {
-      control = Opacity(opacity: 0.5, child: control);
-    }
     return control;
   }
 }

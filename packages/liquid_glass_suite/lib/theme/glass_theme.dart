@@ -61,7 +61,7 @@ class GlassThemeData {
     this.reduceTransparency,
     this.highContrast,
     this.reduceMotion,
-    this.accentColor = const Color(0xFF0A84FF),
+    this.accentColor,
     this.feedback = const PlatformGlassFeedback(),
   });
 
@@ -94,7 +94,9 @@ class GlassThemeData {
   final bool? reduceMotion;
 
   /// Accent tint reserved selectively for primary CTAs and active states.
-  final Color accentColor;
+  /// When `null`, resolves to [GlassColors.light.accent] (`#007AFF`) in Light
+  /// mode and [GlassColors.dark.accent] (`#0A84FF`) in Dark mode.
+  final Color? accentColor;
 
   /// Semantic tactile feedback adapter used by interactive controls and menus.
   final GlassFeedback feedback;
@@ -218,9 +220,7 @@ class GlassTheme extends InheritedWidget {
     final data = of(context);
     return GlassColors.forBrightness(
       brightnessOf(context),
-      accentColor: data.accentColor == GlassColors.dark.accent
-          ? null
-          : data.accentColor,
+      accentColor: data.accentColor,
       highContrast: highContrastOf(context),
     );
   }
@@ -228,11 +228,9 @@ class GlassTheme extends InheritedWidget {
   /// Base text style for overlay subtrees so text never inherits debug
   /// underlines when mounted directly in an `OverlayEntry` or `PopupRoute`.
   static TextStyle defaultTextStyleOf(BuildContext context, {Color? color}) {
-    final isDark = brightnessOf(context) == Brightness.dark;
     final base = CupertinoTheme.of(context).textTheme.textStyle;
     return base.copyWith(
-      color:
-          color ?? (isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B)),
+      color: color ?? colorsOf(context).labelPrimary,
       decoration: TextDecoration.none,
     );
   }

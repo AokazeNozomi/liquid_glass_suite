@@ -408,5 +408,97 @@ void main() {
         expect(resolvedIconColor, isNot(equals(CupertinoColors.activeBlue)));
       },
     );
+
+    testWidgets(
+      'colorsOf honors explicit #0A84FF in Light mode and resolves null to platform defaults',
+      (tester) async {
+        late GlassColors defaultLight;
+        late GlassColors explicitLight;
+        late GlassColors defaultDark;
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Builder(
+              builder: (ctx) {
+                defaultLight = GlassTheme.colorsOf(ctx);
+                return GlassTheme(
+                  data: const GlassThemeData(
+                    brightness: Brightness.light,
+                    accentColor: Color(0xFF0A84FF),
+                  ),
+                  child: Builder(
+                    builder: (inner) {
+                      explicitLight = GlassTheme.colorsOf(inner);
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                );
+              },
+            ),
+            rootBrightness: Brightness.light,
+          ),
+        );
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Builder(
+              builder: (ctx) {
+                defaultDark = GlassTheme.colorsOf(ctx);
+                return const SizedBox.shrink();
+              },
+            ),
+            rootBrightness: Brightness.dark,
+          ),
+        );
+
+        expect(defaultLight.accent, const Color(0xFF007AFF));
+        expect(explicitLight.accent, const Color(0xFF0A84FF));
+        expect(defaultDark.accent, const Color(0xFF0A84FF));
+      },
+    );
+
+    testWidgets(
+      'GlassContainer auto-joins BackdropGroup and routes visibility through LiquidGlassVisibility in glass mode',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            BackdropGroup(
+              child: const GlassContainer(
+                useOwnLayer: true,
+                visibility: 0.5,
+                child: SizedBox(width: 80, height: 40),
+              ),
+            ),
+          ),
+        );
+
+        final layer = tester.widget<LiquidGlassLayer>(
+          find.byType(LiquidGlassLayer),
+        );
+        expect(layer.useBackdropGroup, isTrue);
+        expect(find.byType(LiquidGlassVisibility), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.byType(LiquidGlass),
+            matching: find.byType(Opacity),
+          ),
+          findsNothing,
+        );
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            const GlassTheme(
+              data: GlassThemeData(reduceTransparency: true),
+              child: GlassContainer(
+                visibility: 0.5,
+                child: SizedBox(width: 80, height: 40),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byType(LiquidGlassVisibility), findsNothing);
+        expect(find.byType(Opacity), findsOneWidget);
+      },
+    );
   });
 }

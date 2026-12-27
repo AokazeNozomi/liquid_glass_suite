@@ -164,18 +164,29 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
     }
   }
 
-  int _indexForLocalX(double localX, double trackWidth) {
+  int _indexForLocalX(double localX, double trackWidth, {required bool isRtl}) {
     final innerWidth = (trackWidth - widget.padding.horizontal).clamp(
       1.0,
       double.infinity,
     );
     final segWidth = innerWidth / widget.segments.length;
     final raw = ((localX - widget.padding.left) / segWidth).floor();
-    return _clampedIndex(raw);
+    final clamped = _clampedIndex(raw);
+    return isRtl
+        ? _clampedIndex(widget.segments.length - 1 - clamped)
+        : clamped;
   }
 
-  void _handlePanStart(DragStartDetails details, double trackWidth) {
-    final idx = _indexForLocalX(details.localPosition.dx, trackWidth);
+  void _handlePanStart(
+    DragStartDetails details,
+    double trackWidth, {
+    required bool isRtl,
+  }) {
+    final idx = _indexForLocalX(
+      details.localPosition.dx,
+      trackWidth,
+      isRtl: isRtl,
+    );
     setState(() {
       _isDragging = true;
       _isPressed = true;
@@ -186,7 +197,11 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
     _positionController.stop();
   }
 
-  void _handlePanUpdate(DragUpdateDetails details, double trackWidth) {
+  void _handlePanUpdate(
+    DragUpdateDetails details,
+    double trackWidth, {
+    required bool isRtl,
+  }) {
     final count = widget.segments.length;
     if (count <= 1) return;
     final innerWidth = (trackWidth - widget.padding.horizontal).clamp(
@@ -194,10 +209,13 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
       double.infinity,
     );
     final segWidth = innerWidth / count;
-    final nextPos = (_positionController.value + details.delta.dx / segWidth)
-        .clamp(0.0, (count - 1).toDouble());
+    final logicalDelta = isRtl ? -details.delta.dx : details.delta.dx;
+    final nextPos = (_positionController.value + logicalDelta / segWidth).clamp(
+      0.0,
+      (count - 1).toDouble(),
+    );
     _positionController.value = nextPos;
-    _velocityX = details.delta.dx;
+    _velocityX = logicalDelta;
 
     final nearest = _clampedIndex(nextPos.round());
     if (nearest != _lastHapticIndex) {
@@ -206,8 +224,11 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
     }
   }
 
-  void _handlePanEnd(DragEndDetails details) {
-    final velocitySegs = details.velocity.pixelsPerSecond.dx / 240.0;
+  void _handlePanEnd(DragEndDetails details, {required bool isRtl}) {
+    final logicalVelocity = isRtl
+        ? -details.velocity.pixelsPerSecond.dx
+        : details.velocity.pixelsPerSecond.dx;
+    final velocitySegs = logicalVelocity / 240.0;
     final target = _clampedIndex(
       (_positionController.value + velocitySegs * 0.14).round(),
     );
@@ -243,6 +264,7 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
 
   @override
   Widget build(BuildContext context) {
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
     final brightness = GlassTheme.brightnessOf(context);
     final isDark = brightness == Brightness.dark;
     final effectiveStyle =
@@ -282,9 +304,11 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
 
         final interactive = GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: (d) => _handlePanStart(d, totalWidth),
-          onHorizontalDragUpdate: (d) => _handlePanUpdate(d, totalWidth),
-          onHorizontalDragEnd: _handlePanEnd,
+          onHorizontalDragStart: (d) =>
+              _handlePanStart(d, totalWidth, isRtl: isRtl),
+          onHorizontalDragUpdate: (d) =>
+              _handlePanUpdate(d, totalWidth, isRtl: isRtl),
+          onHorizontalDragEnd: (d) => _handlePanEnd(d, isRtl: isRtl),
           onHorizontalDragCancel: () {
             setState(() {
               _isDragging = false;
@@ -301,7 +325,9 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
           onTapUp: (d) {
             setState(() => _isPressed = false);
             _setLensActive(false);
-            _handleTap(_indexForLocalX(d.localPosition.dx, totalWidth));
+            _handleTap(
+              _indexForLocalX(d.localPosition.dx, totalWidth, isRtl: isRtl),
+            );
           },
           onTapCancel: () {
             setState(() => _isPressed = false);
@@ -326,7 +352,8 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
                 final scale = ui.lerpDouble(1.0, 1.04, lensT)!;
                 final squash =
                     (_velocityX.abs() / 60.0).clamp(0.0, 0.06) * lensT;
-                final pillLeft = widget.padding.left + pos * segWidth;
+                final visualPos = isRtl ? (count - 1 - pos) : pos;
+                final pillLeft = widget.padding.left + visualPos * segWidth;
                 final activeIdx = _clampedIndex(pos.round());
                 final activeTransform =
                     _isDragging || _isPressed || lensT > 0.01;

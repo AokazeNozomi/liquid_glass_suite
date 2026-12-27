@@ -21,7 +21,7 @@ class GlassLayer extends StatelessWidget {
     this.defaultAppearance,
     this.blendAmount = 0.0,
     this.fake = false,
-    this.useBackdropGroup = false,
+    this.useBackdropGroup,
     this.backdropKey,
   });
 
@@ -50,8 +50,9 @@ class GlassLayer extends StatelessWidget {
   /// Forces the `FakeGlass` rendering path (intended for testing or fallback).
   final bool fake;
 
-  /// Shares a [BackdropGroup] capture with sibling layers.
-  final bool useBackdropGroup;
+  /// Shares a [BackdropGroup] capture with sibling layers. When `null`,
+  /// automatically joins the nearest ancestor [BackdropGroup] if present.
+  final bool? useBackdropGroup;
 
   /// Explicit backdrop capture key shared across non-overlapping layers.
   final BackdropKey? backdropKey;
@@ -74,11 +75,14 @@ class GlassLayer extends StatelessWidget {
         ? LiquidGlassBlendGroup(blend: blendAmount, child: child)
         : child;
 
+    final effectiveUseBackdropGroup =
+        useBackdropGroup ?? (BackdropGroup.of(context) != null);
+
     return LiquidGlassLayer(
       settings: settings ?? spec.settings,
       defaultAppearance: defaultAppearance ?? spec.appearance,
       fake: fake,
-      useBackdropGroup: useBackdropGroup,
+      useBackdropGroup: effectiveUseBackdropGroup,
       backdropKey: backdropKey,
       child: effectiveChild,
     );

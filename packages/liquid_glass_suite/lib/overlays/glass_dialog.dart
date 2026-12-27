@@ -116,7 +116,6 @@ class GlassDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = GlassTheme.of(context);
     final colors = GlassTheme.colorsOf(context);
     final baseTextStyle = GlassTheme.defaultTextStyleOf(context);
     final stacked = actions.length > 2;
@@ -128,7 +127,7 @@ class GlassDialog extends StatelessWidget {
       final isProminent = action.isPrimary || action.isDestructive;
       final Color? tint = action.isDestructive
           ? colors.destructive
-          : (action.isPrimary ? (action.tintColor ?? theme.accentColor) : null);
+          : (action.isPrimary ? (action.tintColor ?? colors.accent) : null);
 
       return GlassButton(
         label: action.label,

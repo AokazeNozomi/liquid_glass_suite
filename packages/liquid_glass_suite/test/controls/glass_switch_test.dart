@@ -36,5 +36,42 @@ void main() {
         GlassFeedbackKind.toggle,
       ]);
     });
+
+    testWidgets(
+      'mirrors drag direction in RTL and avoids Opacity when disabled',
+      (tester) async {
+        var value = false;
+        await tester.pumpWidget(
+          wrapApp(
+            Directionality(
+              textDirection: TextDirection.rtl,
+              child: StatefulBuilder(
+                builder: (context, setState) => GlassSwitch(
+                  value: value,
+                  onChanged: (next) => setState(() => value = next),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final rect = tester.getRect(find.byType(GlassSwitch));
+        final initialThumb = tester.getRect(find.byType(GlassLensThumb));
+        expect(initialThumb.center.dx, greaterThan(rect.center.dx));
+
+        await tester.drag(find.byType(GlassSwitch), const Offset(-45, 0));
+        await tester.pumpAndSettle();
+        expect(value, isTrue);
+
+        await tester.drag(find.byType(GlassSwitch), const Offset(45, 0));
+        await tester.pumpAndSettle();
+        expect(value, isFalse);
+
+        await tester.pumpWidget(
+          wrapApp(const GlassSwitch(value: true, onChanged: null)),
+        );
+        expect(find.byType(Opacity), findsNothing);
+      },
+    );
   });
 }

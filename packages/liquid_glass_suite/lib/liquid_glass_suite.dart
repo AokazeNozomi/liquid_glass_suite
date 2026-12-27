@@ -26,6 +26,7 @@ export 'inputs/glass_text_field.dart';
 export 'motion/glass_materialize.dart';
 export 'motion/glass_scroll_edge_effect.dart';
 export 'motion/liquid_morph_physics.dart';
+export 'navigation/glass_tab_bar.dart';
 export 'overlays/glass_anchored_overlay.dart' show GlassMorphPillHost;
 export 'overlays/glass_confirmation_dialog.dart';
 export 'overlays/glass_context_menu.dart';

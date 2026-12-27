@@ -247,7 +247,9 @@ class _GlassContextMenuState extends State<GlassContextMenu>
                         GlassActionRow(
                           leading: action.icon != null
                               ? Padding(
-                                  padding: const EdgeInsets.only(right: 10),
+                                  padding: const EdgeInsetsDirectional.only(
+                                    end: 10,
+                                  ),
                                   child: IconTheme.merge(
                                     data: IconThemeData(
                                       size: 17,

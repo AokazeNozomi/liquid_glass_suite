@@ -14,6 +14,7 @@
 import 'package:glass_catalog/adaptive.dart' as _glass_catalog_adaptive;
 import 'package:glass_catalog/controls.dart' as _glass_catalog_controls;
 import 'package:glass_catalog/media.dart' as _glass_catalog_media;
+import 'package:glass_catalog/navigation.dart' as _glass_catalog_navigation;
 import 'package:glass_catalog/presentations.dart'
     as _glass_catalog_presentations;
 import 'package:glass_catalog/reader.dart' as _glass_catalog_reader;
@@ -498,6 +499,24 @@ final directories = <_widgetbook.WidgetbookNode>[
           _widgetbook.WidgetbookUseCase(
             name: 'Scroll',
             builder: _glass_catalog_presentations.edge,
+          ),
+        ],
+      ),
+    ],
+  ),
+  _widgetbook.WidgetbookFolder(
+    name: 'Navigation',
+    children: [
+      _widgetbook.WidgetbookComponent(
+        name: 'GlassTabBar',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Tabs',
+            builder: _glass_catalog_navigation.tabs,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'With badge',
+            builder: _glass_catalog_navigation.tabsWithBadge,
           ),
         ],
       ),

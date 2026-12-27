@@ -96,7 +96,7 @@ class GlassTextField extends StatelessWidget {
               fontSize: 15.5,
               color: placeholderColor,
             ),
-            cursorColor: GlassTheme.of(context).accentColor,
+            cursorColor: colors.accent,
             style: TextStyle(
               fontSize: 15.5,
               letterSpacing: -0.15,

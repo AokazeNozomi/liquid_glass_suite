@@ -89,5 +89,47 @@ void main() {
         expect(endedValue, equals(lastChanged));
       },
     );
+
+    testWidgets(
+      'mirrors tap coordinates in RTL and avoids Opacity when disabled',
+      (tester) async {
+        var value = 0.5;
+        await tester.pumpWidget(
+          wrapApp(
+            Directionality(
+              textDirection: TextDirection.rtl,
+              child: StatefulBuilder(
+                builder: (context, setState) => SizedBox(
+                  width: 260,
+                  child: GlassSlider(
+                    value: value,
+                    onChanged: (next) => setState(() => value = next),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final rect = tester.getRect(find.byType(GlassSlider));
+        await tester.tapAt(Offset(rect.right - 8, rect.center.dy));
+        await tester.pumpAndSettle();
+        expect(value, closeTo(0.0, 0.05));
+
+        await tester.tapAt(Offset(rect.left + 8, rect.center.dy));
+        await tester.pumpAndSettle();
+        expect(value, closeTo(1.0, 0.05));
+
+        await tester.pumpWidget(
+          wrapApp(
+            const SizedBox(
+              width: 260,
+              child: GlassSlider(value: 0.4, onChanged: null),
+            ),
+          ),
+        );
+        expect(find.byType(Opacity), findsNothing);
+      },
+    );
   });
 }
