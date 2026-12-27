@@ -86,3 +86,42 @@ class _PinchFixtureState extends State<_PinchFixture> {
     child: shelves(context, columns: columns),
   );
 }
+
+@book.UseCase(name: 'Viewport', type: ZoomableMediaViewport, path: 'Adaptive')
+Widget viewport(BuildContext context) => const _ViewportFixture();
+
+class _ViewportFixture extends StatefulWidget {
+  const _ViewportFixture();
+
+  @override
+  State<_ViewportFixture> createState() => _ViewportFixtureState();
+}
+
+class _ViewportFixtureState extends State<_ViewportFixture> {
+  final controller = ZoomableMediaViewportController();
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 320,
+    height: 360,
+    child: ZoomableMediaViewport(
+      controller: controller,
+      child: const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Colors.indigo, Colors.teal],
+          ),
+        ),
+        child: Center(child: Text('Double-tap or pinch')),
+      ),
+    ),
+  );
+}

@@ -420,4 +420,220 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'AudioMiniPlayerBar renders in Light and Dark themes with solid inner style and triggers callbacks',
+    (tester) async {
+      var tapped = 0;
+      var toggled = 0;
+      var next = 0;
+      var closed = 0;
+
+      for (final isDark in [true, false]) {
+        await tester.pumpWidget(
+          _wrap(
+            Center(
+              child: SizedBox(
+                width: 340,
+                child: AudioMiniPlayerBar(
+                  title: 'Nocturne in E',
+                  artist: 'Studio Ensemble',
+                  isPlaying: isDark,
+                  progress: 0.45,
+                  onTap: () => tapped++,
+                  onTogglePlay: () => toggled++,
+                  onNext: () => next++,
+                  onClose: () => closed++,
+                ),
+              ),
+            ),
+            dark: isDark,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final titleText = tester.widget<Text>(find.text('Nocturne in E'));
+        expect(
+          titleText.style?.color,
+          equals(
+            isDark
+                ? GlassColors.dark.labelPrimary
+                : GlassColors.light.labelPrimary,
+          ),
+        );
+        final innerStyle = tester.widget<InheritedGlassSurfaceStyle>(
+          find.descendant(
+            of: find.byType(AudioMiniPlayerBar),
+            matching: find.byType(InheritedGlassSurfaceStyle),
+          ),
+        );
+        expect(innerStyle.surfaceStyle, equals(GlassSurfaceStyle.solid));
+        expect(tester.takeException(), isNull);
+      }
+
+      await tester.tap(find.text('Nocturne in E'));
+      await tester.tap(find.bySemanticsLabel('Play'));
+      await tester.tap(find.bySemanticsLabel('Next'));
+      await tester.tap(find.bySemanticsLabel('Close'));
+      expect(tapped, 1);
+      expect(toggled, 1);
+      expect(next, 1);
+      expect(closed, 1);
+    },
+  );
+
+  testWidgets(
+    'MediaActionPlatter stays backwards-compatible and exposes extended playback options in Light and Dark',
+    (tester) async {
+      // Without new optional params, More Options trigger is hidden.
+      await tester.pumpWidget(
+        _wrap(
+          Align(
+            alignment: Alignment.topRight,
+            child: GlassLayer(
+              child: MediaActionPlatter(
+                currentSeconds: 0,
+                pendingMarkStartSeconds: null,
+                clips: const [],
+                selectedClipId: null,
+                tracks: const [],
+                primaryTrackId: null,
+                secondaryTrackId: null,
+                muted: false,
+                onMarkPoint: () {},
+                onMarkRangeToggle: () {},
+                onSelectClip: (_) {},
+                onToggleLoopClip: (_) {},
+                onDeleteClip: (_) {},
+                onSelectPrimaryTrack: (_) {},
+                onToggleSecondaryTrack: (_) {},
+                onMoreLanguages: () {},
+                onImportSubtitles: () {},
+                onToggleMute: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.bySemanticsLabel('More Options'), findsNothing);
+
+      double? selectedRate = 1.0;
+      String? selectedTrack = 'a1';
+      MediaVideoFitMode fitMode = MediaVideoFitMode.fit;
+      var exported = false;
+      var deleted = false;
+
+      for (final isDark in [true, false]) {
+        await tester.pumpWidget(
+          _wrap(
+            Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: GlassLayer(
+                  child: MediaActionPlatter(
+                    currentSeconds: 10,
+                    pendingMarkStartSeconds: null,
+                    clips: const [],
+                    selectedClipId: null,
+                    tracks: const [],
+                    primaryTrackId: null,
+                    secondaryTrackId: null,
+                    muted: false,
+                    playbackRate: selectedRate,
+                    onPlaybackRateChanged: (r) => selectedRate = r,
+                    audioTracks: const [
+                      AudioTrackOption(
+                        id: 'a1',
+                        label: 'Japanese Stereo',
+                        codecBadge: 'AAC',
+                      ),
+                      AudioTrackOption(
+                        id: 'a2',
+                        label: 'English 5.1',
+                        codecBadge: 'AC3',
+                      ),
+                    ],
+                    selectedAudioTrackId: selectedTrack,
+                    onSelectAudioTrack: (id) => selectedTrack = id,
+                    videoFitMode: fitMode,
+                    onVideoFitModeChanged: (m) => fitMode = m,
+                    overflowActions: [
+                      MediaOverflowAction(
+                        label: 'Export',
+                        onSelected: () => exported = true,
+                      ),
+                      MediaOverflowAction(
+                        label: 'Delete',
+                        isDestructive: true,
+                        onSelected: () => deleted = true,
+                      ),
+                    ],
+                    onMarkPoint: () {},
+                    onMarkRangeToggle: () {},
+                    onSelectClip: (_) {},
+                    onToggleLoopClip: (_) {},
+                    onDeleteClip: (_) {},
+                    onSelectPrimaryTrack: (_) {},
+                    onToggleSecondaryTrack: (_) {},
+                    onMoreLanguages: () {},
+                    onImportSubtitles: () {},
+                    onToggleMute: () {},
+                  ),
+                ),
+              ),
+            ),
+            dark: isDark,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('More Options'), findsOneWidget);
+      }
+
+      // Open popover and verify solid surface style + all callbacks.
+      await tester.tap(find.bySemanticsLabel('More Options'));
+      await tester.pumpAndSettle();
+      expect(find.text('Playback Speed'), findsOneWidget);
+      expect(find.text('Aspect Ratio'), findsOneWidget);
+      expect(find.text('Audio Track'), findsOneWidget);
+      expect(find.text('Export'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+
+      final speedStyle = tester.widget<InheritedGlassSurfaceStyle>(
+        find
+            .ancestor(
+              of: find.text('Playback Speed'),
+              matching: find.byType(InheritedGlassSurfaceStyle),
+            )
+            .first,
+      );
+      expect(speedStyle.surfaceStyle, equals(GlassSurfaceStyle.solid));
+
+      await tester.tap(find.text('Fill'));
+      await tester.pumpAndSettle();
+      expect(fitMode, equals(MediaVideoFitMode.fill));
+
+      await tester.tap(find.text('1.5×'));
+      await tester.pumpAndSettle();
+      expect(selectedRate, equals(1.5));
+
+      await tester.tap(find.bySemanticsLabel('More Options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('English 5.1'));
+      await tester.pumpAndSettle();
+      expect(selectedTrack, equals('a2'));
+
+      await tester.tap(find.bySemanticsLabel('More Options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Export'));
+      await tester.pumpAndSettle();
+      expect(exported, isTrue);
+
+      await tester.tap(find.bySemanticsLabel('More Options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(deleted, isTrue);
+    },
+  );
 }

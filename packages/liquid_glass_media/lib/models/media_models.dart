@@ -65,3 +65,48 @@ class CaptionTrackOption {
   final String? formatBadge;
   final bool isGenerated;
 }
+
+/// Audio stream/track descriptor for `MediaActionPlatter`.
+@immutable
+class AudioTrackOption {
+  const AudioTrackOption({
+    required this.id,
+    required this.label,
+    this.subtitle,
+    this.languageCode,
+    this.codecBadge,
+  });
+
+  final String id;
+  final String label;
+  final String? subtitle;
+  final String? languageCode;
+  final String? codecBadge;
+}
+
+/// Video viewport scaling preference exposed by `MediaActionPlatter`.
+enum MediaVideoFitMode {
+  fit('Fit'),
+  fill('Fill');
+
+  const MediaVideoFitMode(this.label);
+  final String label;
+}
+
+/// Optional trailing overflow menu action exposed by `MediaActionPlatter`.
+@immutable
+class MediaOverflowAction {
+  const MediaOverflowAction({
+    required this.label,
+    required this.onSelected,
+    this.icon,
+    this.isDestructive = false,
+    this.enabled = true,
+  });
+
+  final String label;
+  final VoidCallback onSelected;
+  final Widget? icon;
+  final bool isDestructive;
+  final bool enabled;
+}

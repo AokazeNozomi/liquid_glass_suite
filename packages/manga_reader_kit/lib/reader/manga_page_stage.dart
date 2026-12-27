@@ -209,6 +209,33 @@ class MangaSinglePageView extends StatelessWidget {
   }
 }
 
+/// Renders a downsampled page thumbnail from
+/// [ComicPageSource.buildThumbnailWidget] when provided, falling back to
+/// [ComicPageImage].
+class ComicPageThumbnail extends StatelessWidget {
+  const ComicPageThumbnail({
+    super.key,
+    required this.source,
+    required this.pageIndex,
+    required this.placeholder,
+  });
+
+  final ComicPageSource source;
+  final int pageIndex;
+  final Widget placeholder;
+
+  @override
+  Widget build(BuildContext context) {
+    final thumbnail = source.buildThumbnailWidget(context, pageIndex);
+    if (thumbnail != null) return thumbnail;
+    return ComicPageImage(
+      source: source,
+      pageIndex: pageIndex,
+      placeholder: placeholder,
+    );
+  }
+}
+
 /// Renders a page from [ComicPageSource.buildPageWidget] when provided, or
 /// lazily loads and caches bytes from [ComicPageSource.loadPageBytes].
 class ComicPageImage extends StatelessWidget {

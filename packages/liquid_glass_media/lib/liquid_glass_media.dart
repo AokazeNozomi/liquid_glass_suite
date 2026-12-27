@@ -2,6 +2,7 @@
 /// `liquid_glass_suite` and `adaptive_fold_kit`.
 library;
 
+export 'audio/audio_mini_player_bar.dart';
 export 'audio/audio_studio_dock.dart';
 export 'audio/synced_lyrics_view.dart';
 export 'captions/dual_captions_menu.dart';

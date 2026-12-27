@@ -147,7 +147,7 @@ class ReaderBottomScrubberOverlay extends StatelessWidget {
             onJumpToSlot(slots[idx]);
           }
         },
-        pagePreviewBuilder: (ctx, pageIndex) => ComicPageImage(
+        pagePreviewBuilder: (ctx, pageIndex) => ComicPageThumbnail(
           source: source,
           pageIndex: pageIndex,
           placeholder: ColoredBox(

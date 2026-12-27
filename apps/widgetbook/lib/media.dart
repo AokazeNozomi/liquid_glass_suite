@@ -95,6 +95,17 @@ Widget audio(BuildContext context) => AudioStudioCrystalDock(
   onSeek: (_) {},
   onTogglePlay: () {},
 );
+@book.UseCase(name: 'Mini player', type: AudioMiniPlayerBar, path: 'Media')
+Widget miniPlayer(BuildContext context) => AudioMiniPlayerBar(
+  title: 'Morning Echoes',
+  artist: 'Studio Quartet',
+  isPlaying: true,
+  progress: .42,
+  onTogglePlay: () {},
+  onNext: () {},
+  onClose: () {},
+  onTap: () {},
+);
 @book.UseCase(name: 'Transcript', type: SyncedLyricsView, path: 'Media')
 Widget lyrics(BuildContext context) =>
     const SyncedLyricsView(cues: _cues, currentSeconds: 12);
@@ -144,3 +155,59 @@ Widget tools(BuildContext context) => MediaActionPlatter(
   onImportSubtitles: () {},
   onToggleMute: () {},
 );
+@book.UseCase(name: 'Extended tools', type: MediaActionPlatter, path: 'Media')
+Widget extendedTools(BuildContext context) => const _ExtendedToolsFixture();
+
+class _ExtendedToolsFixture extends StatefulWidget {
+  const _ExtendedToolsFixture();
+
+  @override
+  State<_ExtendedToolsFixture> createState() => _ExtendedToolsFixtureState();
+}
+
+class _ExtendedToolsFixtureState extends State<_ExtendedToolsFixture> {
+  var rate = 1.0;
+  var trackId = 'jp';
+  var fitMode = MediaVideoFitMode.fit;
+  var muted = false;
+
+  @override
+  Widget build(BuildContext context) => MediaActionPlatter(
+    currentSeconds: 12,
+    pendingMarkStartSeconds: null,
+    clips: _clips,
+    selectedClipId: null,
+    tracks: _tracks,
+    primaryTrackId: 'en',
+    secondaryTrackId: null,
+    muted: muted,
+    playbackRate: rate,
+    onPlaybackRateChanged: (r) => setState(() => rate = r),
+    audioTracks: const [
+      AudioTrackOption(id: 'jp', label: 'Japanese', codecBadge: 'AAC'),
+      AudioTrackOption(id: 'en', label: 'English', codecBadge: 'AC3'),
+    ],
+    selectedAudioTrackId: trackId,
+    onSelectAudioTrack: (id) => setState(() => trackId = id),
+    videoFitMode: fitMode,
+    onVideoFitModeChanged: (m) => setState(() => fitMode = m),
+    overflowActions: [
+      MediaOverflowAction(label: 'Export', onSelected: () {}),
+      MediaOverflowAction(
+        label: 'Delete',
+        isDestructive: true,
+        onSelected: () {},
+      ),
+    ],
+    onMarkPoint: () {},
+    onMarkRangeToggle: () {},
+    onSelectClip: (_) {},
+    onToggleLoopClip: (_) {},
+    onDeleteClip: (_) {},
+    onSelectPrimaryTrack: (_) {},
+    onToggleSecondaryTrack: (_) {},
+    onMoreLanguages: () {},
+    onImportSubtitles: () {},
+    onToggleMute: () => setState(() => muted = !muted),
+  );
+}

@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/spread_layout_engine.dart';
@@ -43,22 +42,31 @@ class ComicPageBookmark {
   final DateTime? createdAt;
 }
 
-/// Pluggable data source contract for [AdaptiveMangaReader] so **Tamalock**
-/// (encrypted RAM-only vault pages), **Manga App** (CBZ/ZIP/HTTP/local sources),
-/// and **Backup Converter** previews can share the exact same reader widget.
+/// Pluggable data source contract for [AdaptiveMangaReader] so multiple host
+/// apps (encrypted vault readers, CBZ/ZIP/HTTP/local comic sources, and archive
+/// previews) can share the exact same reader widget.
 abstract class ComicPageSource {
   String get title;
   int get pageCount;
   List<ComicPageMeta> get pages;
   List<ComicChapter> get chapters => const [];
 
+  /// Optional live dimension updates (for example, lazy CBZ header sniffing)
+  /// keyed by zero-based page index so [SpreadLayoutEngine] can recompute
+  /// spreads dynamically.
+  ValueListenable<Map<int, Size>>? get pageDimensionsListenable => null;
+
   /// Loads raw encoded image bytes for [pageIndex] (or returns `null` when
-  /// using a custom [buildPage] widget).
+  /// using a custom [buildPageWidget] widget).
   Future<Uint8List?> loadPageBytes(int pageIndex);
 
   /// Optional custom widget builder (e.g. procedural art, cached texture, or
   /// encrypted memory image provider).
   Widget? buildPageWidget(BuildContext context, int pageIndex) => null;
+
+  /// Optional downsampled thumbnail widget builder for scrubbers and page grids.
+  /// Returns `null` to fall back to [buildPageWidget] / [loadPageBytes].
+  Widget? buildThumbnailWidget(BuildContext context, int pageIndex) => null;
 }
 
 /// Pure in-memory [ComicPageSource] handy for widget tests, previews, and
@@ -68,8 +76,10 @@ class MemoryComicPageSource extends ComicPageSource {
     required this.title,
     required this.pages,
     this.chapters = const [],
+    this.pageDimensionsListenable,
     this.bytesLoader,
     this.pageWidgetBuilder,
+    this.thumbnailWidgetBuilder,
   });
 
   @override
@@ -81,8 +91,13 @@ class MemoryComicPageSource extends ComicPageSource {
   @override
   final List<ComicChapter> chapters;
 
+  @override
+  final ValueListenable<Map<int, Size>>? pageDimensionsListenable;
+
   final Future<Uint8List?> Function(int pageIndex)? bytesLoader;
   final Widget Function(BuildContext context, int pageIndex)? pageWidgetBuilder;
+  final Widget? Function(BuildContext context, int pageIndex)?
+  thumbnailWidgetBuilder;
 
   @override
   int get pageCount => pages.length;
@@ -94,4 +109,8 @@ class MemoryComicPageSource extends ComicPageSource {
   @override
   Widget? buildPageWidget(BuildContext context, int pageIndex) =>
       pageWidgetBuilder?.call(context, pageIndex);
+
+  @override
+  Widget? buildThumbnailWidget(BuildContext context, int pageIndex) =>
+      thumbnailWidgetBuilder?.call(context, pageIndex);
 }
