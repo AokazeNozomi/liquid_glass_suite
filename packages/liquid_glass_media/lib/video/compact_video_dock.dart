@@ -2,7 +2,7 @@ import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../controls/media_transport_row.dart';
-import '../utils/media_time_format.dart';
+import '../models/media_time_format.dart';
 
 /// Compact Tabletop / Book-Pose floating Liquid Glass video transport dock
 /// built on `liquid_glass_suite` (`GlassContainer`, `GlassSlider`,
@@ -35,14 +35,11 @@ class CompactVideoTransportDock extends StatelessWidget {
   final Widget? leadingWing;
   final Widget? trailingWing;
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
+    final colors = GlassTheme.colorsOf(context);
+    final labelSecondary = colors.labelSecondary;
+    final accent = colors.accent;
 
     return GlassContainer(
       shape: const LiquidRoundedSuperellipse(borderRadius: 26),
@@ -74,10 +71,10 @@ class CompactVideoTransportDock extends StatelessWidget {
                 if (activeLoopLabel != null)
                   Text(
                     activeLoopLabel!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
-                      color: _accent,
+                      color: accent,
                     ),
                   ),
                 Text(

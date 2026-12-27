@@ -100,15 +100,13 @@ class GlassStyleSpec {
 abstract final class GlassPresets {
   /// Resolves the complete [GlassStyleSpec] for the given [brightness],
   /// optical [profile], surface [role], Clear-to-Tinted [tintAmount], optional
-  /// [tintOverride], and independent [reduceTransparency] / [highContrast]
-  /// accessibility preferences.
+  /// [tintOverride], and [highContrast] preference.
   static GlassStyleSpec resolve({
     required Brightness brightness,
     required GlassOpticalProfile profile,
     GlassSurfaceRole role = GlassSurfaceRole.chrome,
     double tintAmount = 0.0,
     Color? tintOverride,
-    bool reduceTransparency = false,
     bool highContrast = false,
   }) {
     final isDark = brightness == Brightness.dark;
@@ -125,15 +123,13 @@ abstract final class GlassPresets {
     );
 
     if (role == GlassSurfaceRole.clearLens) {
-      final baseLensSettings = LiquidGlassSettings.ios27Clear(
-        tintAmount: 0.0,
-        frost: 0.0,
-      ).copyWith(
-        refractionHeight: 12.0,
-        refractionAmount: 28.0,
-        refractionFitsShape: false,
-        highlight: 1.0,
-      );
+      final baseLensSettings =
+          LiquidGlassSettings.ios27Clear(tintAmount: 0.0, frost: 0.0).copyWith(
+            refractionHeight: 12.0,
+            refractionAmount: 28.0,
+            refractionFitsShape: false,
+            highlight: 1.0,
+          );
       final settings = highContrast
           ? baseLensSettings.copyWith(
               contourStrength: math.min(

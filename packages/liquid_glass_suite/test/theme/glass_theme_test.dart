@@ -1,0 +1,378 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_suite/liquid_glass_suite.dart';
+
+import '../test_harness.dart';
+
+void main() {
+  tearDown(() => GlassRuntime.resetForTesting());
+
+  group('GlassTheme & GlassColors', () {
+    testWidgets(
+      'separates highContrast, reduceTransparency, and reduceMotion flags',
+      (tester) async {
+        bool? reduceTransparency;
+        bool? highContrast;
+        bool? reduceMotion;
+
+        await tester.pumpWidget(
+          harness(
+            highContrast: true,
+            disableAnimations: false,
+            reduceMotion: true,
+            child: Builder(
+              builder: (context) {
+                reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+                highContrast = GlassTheme.highContrastOf(context);
+                reduceMotion = GlassTheme.reduceMotionOf(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+        expect(reduceTransparency, isFalse);
+        expect(highContrast, isTrue);
+        expect(reduceMotion, isTrue);
+
+        await tester.pumpWidget(
+          harness(
+            highContrast: false,
+            disableAnimations: true,
+            reduceMotion: false,
+            theme: const GlassThemeData(reduceTransparency: true),
+            child: Builder(
+              builder: (context) {
+                reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+                highContrast = GlassTheme.highContrastOf(context);
+                reduceMotion = GlassTheme.reduceMotionOf(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+        expect(reduceTransparency, isTrue);
+        expect(highContrast, isFalse);
+        expect(reduceMotion, isTrue);
+      },
+    );
+
+    testWidgets(
+      'brightnessOf resolves from CupertinoApp, MaterialApp, and explicit override',
+      (tester) async {
+        Brightness? cupertinoBrightness;
+        Brightness? explicitBrightness;
+
+        await tester.pumpWidget(
+          CupertinoApp(
+            theme: const CupertinoThemeData(brightness: Brightness.dark),
+            home: GlassTheme(
+              data: const GlassThemeData(),
+              child: Builder(
+                builder: (context) {
+                  cupertinoBrightness = GlassTheme.brightnessOf(context);
+                  return GlassTheme(
+                    data: const GlassThemeData(brightness: Brightness.light),
+                    child: Builder(
+                      builder: (inner) {
+                        explicitBrightness = GlassTheme.brightnessOf(inner);
+                        return const SizedBox.shrink();
+                      },
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+
+        expect(cupertinoBrightness, Brightness.dark);
+        expect(explicitBrightness, Brightness.light);
+      },
+    );
+
+    testWidgets('colorsOf adapts accent override and Light/Dark palettes', (
+      tester,
+    ) async {
+      late GlassColors dark;
+      late GlassColors light;
+      late GlassColors custom;
+      const override = Color(0xFFFF375F);
+
+      await tester.pumpWidget(
+        wrapCupertinoApp(
+          Builder(
+            builder: (ctx) {
+              dark = GlassTheme.colorsOf(ctx);
+              return GlassTheme(
+                data: const GlassThemeData(accentColor: override),
+                child: Builder(
+                  builder: (inner) {
+                    custom = GlassTheme.colorsOf(inner);
+                    return const SizedBox.shrink();
+                  },
+                ),
+              );
+            },
+          ),
+          rootBrightness: Brightness.dark,
+        ),
+      );
+      await tester.pumpWidget(
+        wrapCupertinoApp(
+          Builder(
+            builder: (ctx) {
+              light = GlassTheme.colorsOf(ctx);
+              return const SizedBox.shrink();
+            },
+          ),
+          rootBrightness: Brightness.light,
+        ),
+      );
+
+      expect(dark.labelPrimary, isNot(equals(light.labelPrimary)));
+      expect(custom.accent, equals(override));
+    });
+
+    testWidgets(
+      'pure CupertinoApp renders core controls, inputs, and overlays without MaterialApp',
+      (tester) async {
+        await tester.pumpWidget(
+          CupertinoApp(
+            theme: const CupertinoThemeData(brightness: Brightness.dark),
+            home: GlassTheme(
+              data: const GlassThemeData(feedback: NoopGlassFeedback()),
+              child: CupertinoPageScaffold(
+                child: SafeArea(
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      GlassButton(label: 'Button', onTap: () {}),
+                      GlassSwitch(value: true, onChanged: (_) {}),
+                      GlassSlider(value: 0.5, onChanged: (_) {}),
+                      GlassSegmentedControl(
+                        segments: const [
+                          GlassSegment(label: 'One'),
+                          GlassSegment(label: 'Two'),
+                        ],
+                        selectedIndex: 0,
+                        onSegmentSelected: (_) {},
+                      ),
+                      const GlassTextField(placeholder: 'Text'),
+                      const GlassSearchBar(placeholder: 'Search'),
+                      GlassMenu(
+                        triggerBuilder: (_, toggle) =>
+                            GlassButton(label: 'Menu', onTap: toggle),
+                        items: [GlassMenuItem(title: 'Item', onTap: () {})],
+                      ),
+                      GlassPopover(
+                        triggerBuilder: (_, toggle) =>
+                            GlassButton(label: 'Popover', onTap: toggle),
+                        contentBuilder: (_, close) =>
+                            GlassButton(label: 'Close Popover', onTap: close),
+                      ),
+                      GlassContextMenu(
+                        actions: [
+                          GlassContextMenuAction(
+                            child: const Text('Copy'),
+                            onPressed: () {},
+                          ),
+                        ],
+                        child: const SizedBox(
+                          height: 44,
+                          child: Center(child: Text('Context Target')),
+                        ),
+                      ),
+                      Builder(
+                        builder: (ctx) => GlassButton(
+                          label: 'Show Dialog',
+                          onTap: () => GlassDialog.show<void>(
+                            context: ctx,
+                            title: 'Cupertino Dialog',
+                            actions: [
+                              GlassDialogAction(
+                                label: 'OK',
+                                onPressed: () => Navigator.of(ctx).pop(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Builder(
+                        builder: (ctx) => GlassButton(
+                          label: 'Show Sheet',
+                          onTap: () => GlassModalSheet.show<void>(
+                            context: ctx,
+                            builder: (_) => const SizedBox(
+                              height: 120,
+                              child: Center(child: Text('Cupertino Sheet')),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Menu'));
+        await tester.pumpAndSettle();
+        expect(find.text('Item'), findsOneWidget);
+        await tester.tap(find.text('Item'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Show Dialog'));
+        await tester.pumpAndSettle();
+        expect(find.text('Cupertino Dialog'), findsOneWidget);
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Show Sheet'));
+        await tester.pumpAndSettle();
+        expect(find.text('Cupertino Sheet'), findsOneWidget);
+        await tester.drag(find.text('Cupertino Sheet'), const Offset(0, 180));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'scoped dark CupertinoTheme inside light CupertinoApp resolves Brightness.dark in root overlays',
+      (tester) async {
+        Brightness? menuBrightness;
+        Brightness? popoverBrightness;
+        Brightness? dialogBrightness;
+        Brightness? confirmBrightness;
+        Brightness? sheetBrightness;
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GlassMenu(
+                  triggerBuilder: (_, toggle) =>
+                      GlassButton(label: 'Scoped Menu', onTap: toggle),
+                  items: [
+                    GlassMenuItem(
+                      title: 'Inspect',
+                      icon: Builder(
+                        builder: (ctx) {
+                          menuBrightness = GlassTheme.brightnessOf(ctx);
+                          return const SizedBox(width: 8, height: 8);
+                        },
+                      ),
+                      onTap: () {},
+                    ),
+                  ],
+                ),
+                GlassPopover(
+                  triggerBuilder: (_, toggle) =>
+                      GlassButton(label: 'Scoped Popover', onTap: toggle),
+                  contentBuilder: (ctx, close) {
+                    popoverBrightness = GlassTheme.brightnessOf(ctx);
+                    return GlassButton(label: 'Close Pop', onTap: close);
+                  },
+                ),
+                Builder(
+                  builder: (ctx) => GlassButton(
+                    label: 'Scoped Dialog',
+                    onTap: () => GlassDialog.show<void>(
+                      context: ctx,
+                      title: 'Alert',
+                      content: Builder(
+                        builder: (dCtx) {
+                          dialogBrightness = GlassTheme.brightnessOf(dCtx);
+                          return const Text('Body');
+                        },
+                      ),
+                      actions: [
+                        GlassDialogAction(
+                          label: 'Close Dlg',
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Builder(
+                  builder: (ctx) => GlassButton(
+                    label: 'Scoped Confirm',
+                    onTap: () => showGlassConfirmationDialog(
+                      context: ctx,
+                      morphFromRect: const Rect.fromLTWH(200, 200, 24, 24),
+                      title: 'Confirm',
+                      actions: [
+                        GlassConfirmationDialogAction(
+                          label: 'Run',
+                          icon: Builder(
+                            builder: (cCtx) {
+                              confirmBrightness = GlassTheme.brightnessOf(cCtx);
+                              return const SizedBox(width: 8, height: 8);
+                            },
+                          ),
+                          onPressed: () {},
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Builder(
+                  builder: (ctx) => GlassButton(
+                    label: 'Scoped Sheet',
+                    onTap: () => GlassModalSheet.show<void>(
+                      context: ctx,
+                      builder: (sCtx) {
+                        sheetBrightness = GlassTheme.brightnessOf(sCtx);
+                        return const SizedBox(
+                          height: 120,
+                          child: Center(child: Text('Scoped Sheet Body')),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            rootBrightness: Brightness.light,
+            scopedBrightness: Brightness.dark,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Scoped Menu'));
+        await tester.pumpAndSettle();
+        expect(menuBrightness, Brightness.dark);
+        await tester.tap(find.text('Inspect'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Scoped Popover'));
+        await tester.pumpAndSettle();
+        expect(popoverBrightness, Brightness.dark);
+        await tester.tap(find.text('Close Pop'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Scoped Dialog'));
+        await tester.pumpAndSettle();
+        expect(dialogBrightness, Brightness.dark);
+        await tester.tap(find.text('Close Dlg'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Scoped Confirm'));
+        await tester.pumpAndSettle();
+        expect(confirmBrightness, Brightness.dark);
+        await tester.tap(find.text('Run'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Scoped Sheet'));
+        await tester.pumpAndSettle();
+        expect(sheetBrightness, Brightness.dark);
+        await tester.drag(find.text('Scoped Sheet Body'), const Offset(0, 180));
+        await tester.pumpAndSettle();
+      },
+    );
+  });
+}

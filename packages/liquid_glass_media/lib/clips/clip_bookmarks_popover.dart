@@ -2,8 +2,8 @@ import 'package:adaptive_fold_kit/adaptive_fold_kit.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../utils/media_time_format.dart';
-import 'clip_bookmark_models.dart';
+import '../models/media_models.dart';
+import '../models/media_time_format.dart';
 
 /// Shared smoked-crystal Clip Bookmarks popover morphed from the top-right
 /// `[Bookmark | Captions | Mute]` cluster in both Video and Audio players.
@@ -31,14 +31,11 @@ class ClipBookmarksPopoverContent extends StatelessWidget {
   final ValueChanged<MediaClipBookmark> onToggleLoop;
   final ValueChanged<MediaClipBookmark> onDeleteClip;
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
+    final colors = GlassTheme.colorsOf(context);
+    final labelPrimary = colors.labelPrimary;
+    final accent = colors.accent;
     final nowLabel = MediaTimeFormat.format(currentSeconds.round());
     final markingB = pendingMarkStartSeconds != null;
     final rangeLabel = markingB
@@ -53,7 +50,7 @@ class ClipBookmarksPopoverContent extends StatelessWidget {
         children: [
           GlassMenuItem(
             title: 'Mark $nowLabel',
-            icon: GlassIcon.bookmark(size: 16, color: _accent),
+            icon: GlassIcon.bookmark(size: 16, color: accent),
             onTap: onMarkPoint,
           ),
           GlassMenuItem(
@@ -63,7 +60,7 @@ class ClipBookmarksPopoverContent extends StatelessWidget {
                   ? Icons.check_circle_outline_rounded
                   : Icons.repeat_rounded,
               size: 17,
-              color: markingB ? _accent : labelPrimary,
+              color: markingB ? accent : labelPrimary,
             ),
             isSelected: markingB,
             onTap: onMarkRangeToggle,
@@ -112,23 +109,14 @@ class _ClipBookmarkPopoverRow extends StatelessWidget {
   final VoidCallback onToggleLoop;
   final VoidCallback onDelete;
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
-    final labelTertiary = isDark
-        ? const Color(0xFF636366)
-        : const Color(0xFF8E8E93);
-    final trackFill = isDark
-        ? const Color(0x16FFFFFF)
-        : const Color(0x0D000000);
+    final colors = GlassTheme.colorsOf(context);
+    final labelPrimary = colors.labelPrimary;
+    final labelSecondary = colors.labelSecondary;
+    final labelTertiary = colors.labelTertiary;
+    final trackFill = colors.trackFill;
+    final accent = colors.accent;
 
     return Semantics(
       button: true,
@@ -142,7 +130,7 @@ class _ClipBookmarkPopoverRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: selected
-                ? _accent.withValues(alpha: 0.2)
+                ? accent.withValues(alpha: 0.2)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(14),
           ),
@@ -186,7 +174,7 @@ class _ClipBookmarkPopoverRow extends StatelessWidget {
                       height: 24,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       decoration: BoxDecoration(
-                        color: clip.isLooping ? _accent : trackFill,
+                        color: clip.isLooping ? accent : trackFill,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       alignment: Alignment.center,

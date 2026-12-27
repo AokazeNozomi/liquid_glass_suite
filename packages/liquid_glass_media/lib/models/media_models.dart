@@ -1,6 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
-import '../utils/media_time_format.dart';
+import 'media_time_format.dart';
 
 /// Saved audio/video clip or timestamp bookmark.
 @immutable
@@ -48,7 +48,7 @@ class MediaTranscriptCue {
       seconds >= startSeconds && seconds < endSeconds;
 }
 
-/// Subtitle/caption track descriptor for [DualCaptionsMenu].
+/// Subtitle/caption track descriptor for `DualCaptionsMenu`.
 @immutable
 class CaptionTrackOption {
   const CaptionTrackOption({

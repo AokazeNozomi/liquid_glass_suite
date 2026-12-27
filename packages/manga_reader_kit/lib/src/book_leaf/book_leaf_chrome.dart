@@ -6,29 +6,29 @@ import 'package:material_ui/material_ui.dart';
 import '../../controls/book_leaf_scrubber.dart';
 import 'book_leaf_scrub_mixin.dart';
 
-/// Shared optical presets scoped to Book-Leaf scrubbers.
+/// Shared optical presets scoped to Book-Leaf scrubbers backed by [GlassPresets].
 abstract final class BookLeafGlassPresets {
-  static final LiquidGlassSettings bulgingLensGlass =
-      LiquidGlassSettings.ios27Clear(frost: 0.2).copyWith(
-        refractionHeight: 11.5,
-        refractionAmount: 24,
-        refractionFitsShape: false,
-        dispersion: -0.05,
-        highlight: 1.18,
-        contourStrength: 0.64,
-        contourDirectionality: 1.0,
-      );
+  static GlassStyleSpec resolveBar(BuildContext context) {
+    final theme = GlassTheme.of(context);
+    return GlassPresets.resolve(
+      brightness: GlassTheme.brightnessOf(context),
+      profile: theme.profile,
+      role: GlassSurfaceRole.chrome,
+      tintAmount: theme.tintAmount,
+      highContrast: GlassTheme.highContrastOf(context),
+    );
+  }
 
-  static final LiquidGlassSettings barGlass =
-      LiquidGlassSettings.ios27Clear(frost: 4.5).copyWith(
-        refractionHeight: 20,
-        refractionAmount: 62,
-        refractionFitsShape: true,
-        dispersion: -0.09,
-        highlight: 1.04,
-        contourStrength: 0.56,
-        contourDirectionality: 1.0,
-      );
+  static GlassStyleSpec resolveLens(BuildContext context) {
+    final theme = GlassTheme.of(context);
+    return GlassPresets.resolve(
+      brightness: GlassTheme.brightnessOf(context),
+      profile: theme.profile,
+      role: GlassSurfaceRole.clearLens,
+      tintAmount: theme.tintAmount,
+      highContrast: GlassTheme.highContrastOf(context),
+    );
+  }
 }
 
 /// Shared Compass Pill floating above/beside the magnifying crystal lens.
@@ -43,7 +43,7 @@ class BookLeafCompassPill extends StatelessWidget {
     required this.totalPages,
     required this.progress,
     required this.reversed,
-    required this.glassSettings,
+    required this.styleSpec,
   });
 
   final double width;
@@ -54,11 +54,12 @@ class BookLeafCompassPill extends StatelessWidget {
   final int totalPages;
   final double progress;
   final bool reversed;
-  final LiquidGlassSettings glassSettings;
+  final GlassStyleSpec styleSpec;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
     final radius = height / 2;
     final tint = isDark
         ? Color.lerp(
@@ -72,60 +73,78 @@ class BookLeafCompassPill extends StatelessWidget {
             spreadOut,
           )!;
     final f = ((spreadOut - 0.15) / 0.85).clamp(0.0, 1.0);
-
-    return LiquidGlass.withOwnLayer(
-      shape: LiquidRoundedSuperellipse(borderRadius: radius),
-      settings: glassSettings,
-      useBackdropGroup: true,
-      appearance: LiquidGlassAppearance.ios27Clear(
-        tint: tint,
-        visibility: visibility,
-      ),
-      shadows: [
-        BoxShadow(
-          color: Color.fromRGBO(0, 0, 0, (isDark ? 0.42 : 0.18) * visibility),
-          blurRadius: 16 * visibility,
-          offset: Offset(0, 4 * visibility),
-        ),
-      ],
-      child: Opacity(
-        opacity: visibility,
-        child: SizedBox(
-          width: width,
-          height: height,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                BookLeafPageText(firstPage: firstPage, totalPages: totalPages),
-                if (f > 0.02)
-                  ClipRect(
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      heightFactor: f,
-                      child: Opacity(
-                        opacity: f,
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 5),
-                          child: SizedBox(
-                            width: 92,
-                            height: 5.0,
-                            child: _BookLeafCompassTrack(
-                              progress: progress,
-                              reversed: reversed,
-                            ),
-                          ),
+    final shape = LiquidRoundedSuperellipse(borderRadius: radius);
+    final body = SizedBox(
+      width: width,
+      height: height,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BookLeafPageText(firstPage: firstPage, totalPages: totalPages),
+            if (f > 0.02)
+              ClipRect(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  heightFactor: f,
+                  child: Opacity(
+                    opacity: f,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: SizedBox(
+                        width: 92,
+                        height: 5.0,
+                        child: _BookLeafCompassTrack(
+                          progress: progress,
+                          reversed: reversed,
                         ),
                       ),
                     ),
                   ),
-              ],
-            ),
-          ),
+                ),
+              ),
+          ],
         ),
       ),
+    );
+
+    if (reduceTransparency) {
+      return Opacity(
+        opacity: visibility,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: shape.copyWith(
+              side: BorderSide(
+                color: styleSpec.borderColor,
+                width: styleSpec.borderWidth,
+              ),
+            ),
+            color: styleSpec.opaqueFillColor,
+            shadows: styleSpec.shadows,
+          ),
+          child: body,
+        ),
+      );
+    }
+
+    return LiquidGlass.withOwnLayer(
+      shape: shape,
+      settings: styleSpec.settings,
+      useBackdropGroup: true,
+      appearance: styleSpec.appearance.copyWith(
+        tint: tint,
+        visibility: visibility,
+      ),
+      shadows: [
+        for (final s in styleSpec.shadows)
+          s.copyWith(
+            color: s.color.withValues(alpha: s.color.a * visibility),
+            blurRadius: s.blurRadius * visibility,
+          ),
+      ],
+      child: body,
     );
   }
 }
@@ -196,7 +215,7 @@ class BookLeafPageText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     return Text(
       '$firstPage / $totalPages',
       maxLines: 1,
@@ -389,36 +408,54 @@ class BookLeafGlassBarShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final spec = BookLeafGlassPresets.resolveBar(context);
+    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final shape = LiquidRoundedSuperellipse(borderRadius: borderRadius);
     final inner = ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
       child: child,
     );
+    final sizedInner = (width != null || height != null)
+        ? SizedBox(width: width, height: height, child: inner)
+        : inner;
+
+    if (reduceTransparency) {
+      return Opacity(
+        opacity: visibility,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: shape.copyWith(
+              side: BorderSide(
+                color: spec.borderColor,
+                width: spec.borderWidth,
+              ),
+            ),
+            color: spec.opaqueFillColor,
+            shadows: spec.shadows,
+          ),
+          child: sizedInner,
+        ),
+      );
+    }
 
     return LiquidStretch(
       interactionScale: 1.008,
       child: LiquidGlass.withOwnLayer(
-        shape: LiquidRoundedSuperellipse(borderRadius: borderRadius),
-        settings: BookLeafGlassPresets.barGlass,
+        shape: shape,
+        settings: spec.settings,
         useBackdropGroup: true,
-        appearance: LiquidGlassAppearance.ios27Clear(
+        appearance: spec.appearance.copyWith(
           tint: tint,
           visibility: visibility,
         ),
         shadows: [
-          BoxShadow(
-            color: Color.fromRGBO(0, 0, 0, 0.45 * visibility),
-            blurRadius: 28 * visibility,
-            offset: Offset(0, 10 * visibility),
-          ),
+          for (final s in spec.shadows)
+            s.copyWith(
+              color: s.color.withValues(alpha: s.color.a * visibility),
+              blurRadius: s.blurRadius * visibility,
+            ),
         ],
-        child: GlassGlow(
-          child: Opacity(
-            opacity: visibility,
-            child: (width != null || height != null)
-                ? SizedBox(width: width, height: height, child: inner)
-                : inner,
-          ),
-        ),
+        child: GlassGlow(child: sizedInner),
       ),
     );
   }
@@ -605,6 +642,12 @@ class BookLeafMagnifyingLensShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final isHorizontal = axis == Axis.horizontal;
     final gripOpacity = (spreadOut * visibility).clamp(0.0, 1.0);
+    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final lensSpec = BookLeafGlassPresets.resolveLens(context);
+    final shape = LiquidRoundedSuperellipse(borderRadius: lensRadius);
+    final tickChild = spreadOut > 0.05
+        ? _LensGripTicks(isHorizontal: isHorizontal, opacity: gripOpacity)
+        : const SizedBox.expand();
 
     return IgnorePointer(
       child: Stack(
@@ -618,37 +661,50 @@ class BookLeafMagnifyingLensShell extends StatelessWidget {
                 child: apertureChild,
               ),
             ),
-          LiquidGlass.withOwnLayer(
-            shape: LiquidRoundedSuperellipse(borderRadius: lensRadius),
-            settings: BookLeafGlassPresets.bulgingLensGlass,
-            useBackdropGroup: true,
-            appearance: LiquidGlassAppearance.ios27Clear(
-              tint: Color.lerp(
-                const Color(0x16FFFFFF),
-                const Color(0x22FFFFFF),
-                spreadOut,
-              )!,
-              visibility: visibility,
+          if (reduceTransparency)
+            Opacity(
+              opacity: visibility,
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: shape.copyWith(
+                    side: BorderSide(
+                      color: lensSpec.borderColor,
+                      width: lensSpec.borderWidth,
+                    ),
+                  ),
+                  color: const Color(0x00000000),
+                  shadows: lensSpec.shadows,
+                ),
+                child: tickChild,
+              ),
+            )
+          else
+            LiquidGlass.withOwnLayer(
+              shape: shape,
+              settings: lensSpec.settings,
+              useBackdropGroup: true,
+              appearance: lensSpec.appearance.copyWith(
+                tint: Color.lerp(
+                  const Color(0x16FFFFFF),
+                  const Color(0x22FFFFFF),
+                  spreadOut,
+                )!,
+                visibility: visibility,
+              ),
+              shadows: [
+                for (final s in lensSpec.shadows)
+                  s.copyWith(
+                    color: s.color.withValues(alpha: s.color.a * visibility),
+                    blurRadius: s.blurRadius * visibility,
+                  ),
+                BoxShadow(
+                  color: Color.fromRGBO(255, 255, 255, 0.25 * visibility),
+                  blurRadius: 10 * visibility,
+                  spreadRadius: -1,
+                ),
+              ],
+              child: tickChild,
             ),
-            shadows: [
-              BoxShadow(
-                color: Color.fromRGBO(0, 0, 0, 0.54 * visibility),
-                blurRadius: 21 * visibility,
-                offset: Offset(0, 6 * visibility),
-              ),
-              BoxShadow(
-                color: Color.fromRGBO(255, 255, 255, 0.25 * visibility),
-                blurRadius: 10 * visibility,
-                spreadRadius: -1,
-              ),
-            ],
-            child: spreadOut > 0.05
-                ? _LensGripTicks(
-                    isHorizontal: isHorizontal,
-                    opacity: gripOpacity,
-                  )
-                : const SizedBox.expand(),
-          ),
         ],
       ),
     );

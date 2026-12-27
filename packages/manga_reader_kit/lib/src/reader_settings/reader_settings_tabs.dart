@@ -1,3 +1,4 @@
+import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../layout/spread_layout_engine.dart';
@@ -34,9 +35,9 @@ class ReaderReadingTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fgActive = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
-    final fgIdle = isDark ? const Color(0xFF9898A0) : const Color(0xFF6E6E73);
+    final colors = GlassTheme.colorsOf(context);
+    final fgActive = colors.labelPrimary;
+    final fgIdle = colors.labelSecondary;
     final isScroll = direction == ReadingDirection.vertical;
 
     return Column(
@@ -277,9 +278,9 @@ class ReaderControlsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fgActive = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
-    final fgIdle = isDark ? const Color(0xFF9898A0) : const Color(0xFF6E6E73);
+    final colors = GlassTheme.colorsOf(context);
+    final fgActive = colors.labelPrimary;
+    final fgIdle = colors.labelSecondary;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -348,7 +349,7 @@ class ReaderControlsTab extends StatelessWidget {
                 preset: i,
                 selected: selected,
                 mirrored: (direction == ReadingDirection.ltr) ^ invertTapZones,
-                isDark: Theme.of(context).brightness == Brightness.dark,
+                isDark: GlassTheme.brightnessOf(context) == Brightness.dark,
               ),
             ),
           ),

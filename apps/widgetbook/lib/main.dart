@@ -77,15 +77,10 @@ class CatalogStage extends StatelessWidget {
       child: Column(
         children: [
           Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) => CatalogStageBounds(
-                constraints: constraints,
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 800),
-                    child: child,
-                  ),
-                ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 800),
+                child: child,
               ),
             ),
           ),

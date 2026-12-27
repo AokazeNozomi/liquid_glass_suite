@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../adaptive/adaptive_spec.dart';
 import '../adaptive/fold_geometry.dart';
 import '../adaptive/split_deck_layout.dart';
-import '../theme/adaptive_glass_colors.dart';
 
 /// Presents a floating 38pt Apple iOS 26/27 Liquid Glass modal sheet:
 /// - **Compact (`< 760pt`)**: fitted bottom-docked [GlassModalSheet.show] with
@@ -38,19 +37,18 @@ Future<T?> showFoldAwareGlassModal<T>({
     MediaQuery.sizeOf(context),
     fold: fold,
   );
-  final colors = AdaptiveGlassColors.of(context);
+  final colors = GlassTheme.colorsOf(context);
 
   if (!isHalfOpened && !spec.centeredModals) {
     return GlassModalSheet.show<T>(
       context: context,
-      detents: const {GlassSheetDetent.fitted},
+      detent: GlassSheetDetent.fitted,
       mode: dismissible
           ? GlassSheetMode.dismissible
           : GlassSheetMode.persistent,
       isDismissible: dismissible,
       showDragIndicator: showDragIndicator,
-      topBorderRadius: borderRadius,
-      bottomBorderRadius: borderRadius,
+      borderRadius: borderRadius,
       horizontalMargin: 12,
       bottomMargin: 12,
       builder: (sheetCtx) {
@@ -68,6 +66,8 @@ Future<T?> showFoldAwareGlassModal<T>({
       },
     );
   }
+
+  final capturedTheme = GlassTheme.capture(context);
 
   return showGeneralDialog<T>(
     context: context,
@@ -99,51 +99,64 @@ Future<T?> showFoldAwareGlassModal<T>({
         ),
       );
 
+      final Widget body;
       if (!isHalfOpened) {
-        return SafeArea(
+        body = SafeArea(
           child: Material(
             type: MaterialType.transparency,
             child: AnimatedPadding(
-              duration: const Duration(milliseconds: 180),
+              duration: (capturedTheme.glassTheme.reduceMotion ?? false)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
               curve: Curves.easeOutCubic,
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                16 + viewInsets.bottom,
-              ),
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + viewInsets.bottom),
               child: sheetCard,
             ),
           ),
         );
-      }
+      } else {
+        final primary = secondaryFoldPaneBuilder != null
+            ? Center(child: secondaryFoldPaneBuilder(dialogCtx))
+            : const SizedBox.shrink();
 
-      final primary = secondaryFoldPaneBuilder != null
-          ? Center(child: secondaryFoldPaneBuilder(dialogCtx))
-          : const SizedBox.shrink();
-
-      return SafeArea(
-        child: Material(
-          type: MaterialType.transparency,
-          child: AnimatedPadding(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            padding: EdgeInsets.fromLTRB(14, 14, 14, 14 + viewInsets.bottom),
-            child: HingeSplitDeckLayout(
-              postureOverride: fold,
-              primaryPane: primary,
-              secondaryDeck: sheetCard,
+        body = SafeArea(
+          child: Material(
+            type: MaterialType.transparency,
+            child: AnimatedPadding(
+              duration: (capturedTheme.glassTheme.reduceMotion ?? false)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              padding: EdgeInsets.fromLTRB(14, 14, 14, 14 + viewInsets.bottom),
+              child: HingeSplitDeckLayout(
+                postureOverride: fold,
+                primaryPane: primary,
+                secondaryDeck: sheetCard,
+              ),
             ),
           ),
-        ),
-      );
+        );
+      }
+      return capturedTheme.wrap(body);
     },
     transitionBuilder: (_, anim, _, child) {
-      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
-      return FadeTransition(
-        opacity: curved,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+      final curved = GlassDirectedCurveAnimation(parent: anim);
+      final reduceTransparency =
+          capturedTheme.glassTheme.reduceTransparency ?? false;
+      final reduceMotion = capturedTheme.glassTheme.reduceMotion ?? false;
+      if (reduceTransparency) {
+        return FadeTransition(opacity: curved, child: child);
+      }
+      if (reduceMotion) {
+        return LiquidGlassVisibility(
+          visibility: curved.value.clamp(0.0, 1.0),
+          child: child,
+        );
+      }
+      return capturedTheme.wrap(
+        GlassMaterializeTransition(
+          animation: curved,
+          scaleFrom: 1.04,
           child: child,
         ),
       );

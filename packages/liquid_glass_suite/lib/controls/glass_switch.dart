@@ -136,7 +136,8 @@ class _GlassSwitchState extends State<GlassSwitch>
     final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final highContrast = GlassTheme.highContrastOf(context);
     final activeColor = widget.activeColor ?? _defaultActiveGreen;
-    final inactiveColor = widget.inactiveColor ??
+    final inactiveColor =
+        widget.inactiveColor ??
         (isDark ? const Color(0x38787880) : const Color(0x2E787880));
 
     final inset = (widget.height * 0.09).clamp(2.0, 3.0);
@@ -145,8 +146,10 @@ class _GlassSwitchState extends State<GlassSwitch>
       thumbHeight,
       widget.width * 0.62,
     );
-    final travel =
-        (widget.width - inset * 2 - thumbWidth).clamp(0.0, widget.width);
+    final travel = (widget.width - inset * 2 - thumbWidth).clamp(
+      0.0,
+      widget.width,
+    );
 
     Widget control = Semantics(
       toggled: widget.value,
@@ -169,9 +172,8 @@ class _GlassSwitchState extends State<GlassSwitch>
         onHorizontalDragUpdate: _enabled
             ? (details) {
                 if (travel <= 0) return;
-                final next =
-                    (_posController.value + details.delta.dx / travel)
-                        .clamp(0.0, 1.0);
+                final next = (_posController.value + details.delta.dx / travel)
+                    .clamp(0.0, 1.0);
                 _posController.value = next;
               }
             : null,
@@ -210,7 +212,9 @@ class _GlassSwitchState extends State<GlassSwitch>
             animation: Listenable.merge([_posController, _lensController]),
             builder: (context, _) {
               final t = _posController.value.clamp(0.0, 1.0);
-              final lensT = Curves.easeOutCubic.transform(_lensController.value);
+              final lensT = Curves.easeOutCubic.transform(
+                _lensController.value,
+              );
               final trackColor = Color.lerp(inactiveColor, activeColor, t)!;
               final thumbLeft = inset + travel * t;
               final thumbRadius = thumbHeight / 2;

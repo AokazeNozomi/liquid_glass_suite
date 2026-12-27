@@ -2,7 +2,7 @@ import 'package:adaptive_fold_kit/adaptive_fold_kit.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../clips/clip_bookmark_models.dart';
+import '../models/media_models.dart';
 
 /// Approved **Zero-Tab D1** Dual-Track Captions Menu built on
 /// `liquid_glass_suite`:
@@ -28,20 +28,13 @@ class DualCaptionsMenu extends StatelessWidget {
   final VoidCallback? onMoreLanguages;
   final VoidCallback? onImportSubtitles;
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
-    final labelTertiary = isDark
-        ? const Color(0xFF636366)
-        : const Color(0xFF8E8E93);
+    final colors = GlassTheme.colorsOf(context);
+    final labelPrimary = colors.labelPrimary;
+    final labelSecondary = colors.labelSecondary;
+    final labelTertiary = colors.labelTertiary;
+    final accent = colors.accent;
 
     return Padding(
       padding: const EdgeInsets.all(8),
@@ -54,7 +47,7 @@ class DualCaptionsMenu extends StatelessWidget {
             icon: Icon(
               Icons.subtitles_off_outlined,
               size: 17,
-              color: primaryTrackId == null ? _accent : labelSecondary,
+              color: primaryTrackId == null ? accent : labelSecondary,
             ),
             isSelected: primaryTrackId == null,
             onTap: () => onSelectPrimary(null),
@@ -79,7 +72,7 @@ class DualCaptionsMenu extends StatelessWidget {
           if (onMoreLanguages != null)
             GlassMenuItem(
               title: 'More Languages…',
-              icon: GlassIcon.translate(size: 17, color: _accent),
+              icon: GlassIcon.translate(size: 17, color: accent),
               trailing: Icon(
                 Icons.chevron_right_rounded,
                 size: 16,
@@ -118,19 +111,11 @@ class _TrackRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
-    final labelTertiary = isDark
-        ? const Color(0xFF636366)
-        : const Color(0xFF8E8E93);
-    final trackFill = isDark
-        ? const Color(0x16FFFFFF)
-        : const Color(0x0D000000);
+    final colors = GlassTheme.colorsOf(context);
+    final labelPrimary = colors.labelPrimary;
+    final labelSecondary = colors.labelSecondary;
+    final labelTertiary = colors.labelTertiary;
+    final trackFill = colors.trackFill;
 
     return Semantics(
       button: true,
@@ -177,7 +162,10 @@ class _TrackRow extends StatelessWidget {
                           track.subtitle!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11.5, color: labelTertiary),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: labelTertiary,
+                          ),
                         ),
                     ],
                   ),
@@ -231,27 +219,22 @@ class _SlotBadge extends StatelessWidget {
   final String label;
   final bool active;
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final trackFill = isDark
-        ? const Color(0x16FFFFFF)
-        : const Color(0x0D000000);
-    final border = isDark ? const Color(0x22FFFFFF) : const Color(0x16000000);
-    final labelTertiary = isDark
-        ? const Color(0xFF636366)
-        : const Color(0xFF8E8E93);
+    final colors = GlassTheme.colorsOf(context);
+    final trackFill = colors.trackFill;
+    final border = colors.cardBorder;
+    final labelTertiary = colors.labelTertiary;
+    final accent = colors.accent;
 
     return Container(
       width: 20,
       height: 20,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: active ? _accent.withValues(alpha: 0.22) : trackFill,
+        color: active ? accent.withValues(alpha: 0.22) : trackFill,
         border: Border.all(
-          color: active ? _accent.withValues(alpha: 0.6) : border,
+          color: active ? accent.withValues(alpha: 0.6) : border,
           width: 0.85,
         ),
       ),
@@ -261,7 +244,7 @@ class _SlotBadge extends StatelessWidget {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: active ? _accent : labelTertiary,
+          color: active ? accent : labelTertiary,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),

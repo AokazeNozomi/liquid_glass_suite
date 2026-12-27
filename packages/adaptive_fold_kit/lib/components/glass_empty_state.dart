@@ -1,8 +1,6 @@
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/adaptive_glass_colors.dart';
-
 /// Centered smoked-crystal emblem + title + subtitle + optional link CTA used
 /// on welcome gates, empty states, and fold modal secondary panes.
 class GlassEmptyState extends StatelessWidget {
@@ -27,7 +25,7 @@ class GlassEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AdaptiveGlassColors.of(context);
+    final colors = GlassTheme.colorsOf(context);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -64,10 +62,7 @@ class GlassEmptyState extends StatelessWidget {
             ),
           ),
         ],
-        if (action != null) ...[
-          const SizedBox(height: 22),
-          action!,
-        ],
+        if (action != null) ...[const SizedBox(height: 22), action!],
         if (linkActionLabel != null && onLinkAction != null) ...[
           const SizedBox(height: 14),
           GestureDetector(

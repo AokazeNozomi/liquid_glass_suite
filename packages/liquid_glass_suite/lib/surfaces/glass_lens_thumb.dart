@@ -69,7 +69,9 @@ class GlassLensThumb extends StatelessWidget {
           )
         : BorderSide.none;
 
-    final effectiveShape = highContrast ? shape.copyWith(side: borderSide) : shape;
+    final effectiveShape = highContrast
+        ? shape.copyWith(side: borderSide)
+        : shape;
 
     Widget thumb = DecoratedBox(
       decoration: ShapeDecoration(
@@ -92,7 +94,6 @@ class GlassLensThumb extends StatelessWidget {
         profile: theme.profile,
         role: GlassSurfaceRole.clearLens,
         tintAmount: theme.tintAmount,
-        reduceTransparency: false,
         highContrast: highContrast,
       );
       Widget lensLayer = LiquidGlassVisibility(
@@ -109,21 +110,11 @@ class GlassLensThumb extends StatelessWidget {
       if (wrapInCapture) {
         lensLayer = LiquidGlassCapture(child: lensLayer);
       }
-      thumb = Stack(
-        fit: StackFit.expand,
-        children: [
-          thumb,
-          lensLayer,
-        ],
-      );
+      thumb = Stack(fit: StackFit.expand, children: [thumb, lensLayer]);
     }
 
     if (scaleX != 1.0 || scaleY != 1.0) {
-      thumb = Transform.scale(
-        scaleX: scaleX,
-        scaleY: scaleY,
-        child: thumb,
-      );
+      thumb = Transform.scale(scaleX: scaleX, scaleY: scaleY, child: thumb);
     }
 
     return thumb;

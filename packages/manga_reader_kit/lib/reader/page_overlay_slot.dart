@@ -1,10 +1,12 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Pluggable overlay builder layered cleanly over any single manga page for
 /// OCR Live Text selection, Furigana ruby learning mode, speech-bubble
 /// translation overlays, or Subject Lift stickers.
-typedef MangaPageOverlayBuilder =
-    Widget? Function(BuildContext context, int pageIndex);
+typedef MangaPageOverlayBuilder = Widget? Function(
+  BuildContext context,
+  int pageIndex,
+);
 
 /// Renders an optional overlay widget cleanly over a manga page without
 /// blocking underlying pan/zoom gestures when empty.

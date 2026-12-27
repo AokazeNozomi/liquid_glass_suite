@@ -1,6 +1,7 @@
+import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../clips/clip_bookmark_models.dart';
+import '../models/media_models.dart';
 
 /// Time-synced Apple Music-style centered lyrics view supporting bilingual
 /// primary + secondary cues, smooth active-line emphasis, and true horizontal +
@@ -26,10 +27,8 @@ class SyncedLyricsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
+    final colors = GlassTheme.colorsOf(context);
+    final labelSecondary = colors.labelSecondary;
     if (cues.isEmpty) {
       return Center(
         child: Text(
@@ -114,16 +113,10 @@ class _LyricLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
-    final labelTertiary = isDark
-        ? const Color(0xFF636366)
-        : const Color(0xFF8E8E93);
+    final colors = GlassTheme.colorsOf(context);
+    final labelPrimary = colors.labelPrimary;
+    final labelSecondary = colors.labelSecondary;
+    final labelTertiary = colors.labelTertiary;
     final primaryColor = active
         ? labelPrimary
         : labelPrimary.withValues(alpha: past ? 0.36 : 0.48);

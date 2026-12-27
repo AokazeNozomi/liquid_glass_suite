@@ -18,10 +18,7 @@ enum FoldPosture {
 /// so popovers, modal sheets, and split decks never straddle a physical crease.
 @immutable
 class FoldPostureGeometry {
-  const FoldPostureGeometry({
-    required this.posture,
-    this.hingeBounds,
-  });
+  const FoldPostureGeometry({required this.posture, this.hingeBounds});
 
   final FoldPosture posture;
   final Rect? hingeBounds;
@@ -72,7 +69,12 @@ class FoldPostureGeometry {
       if (anchorCenter.dy < hinge.center.dy) {
         return Rect.fromLTRB(0, 0, screenSize.width, hinge.top);
       }
-      return Rect.fromLTRB(0, hinge.bottom, screenSize.width, screenSize.height);
+      return Rect.fromLTRB(
+        0,
+        hinge.bottom,
+        screenSize.width,
+        screenSize.height,
+      );
     }
     // Book pose (vertical hinge)
     if (anchorCenter.dx < hinge.center.dx) {
@@ -86,7 +88,12 @@ class FoldPostureGeometry {
     final hinge = hingeBounds;
     if (hinge == null || !isHalfOpened) return Offset.zero & screenSize;
     if (isTabletop) {
-      return Rect.fromLTRB(0, hinge.bottom, screenSize.width, screenSize.height);
+      return Rect.fromLTRB(
+        0,
+        hinge.bottom,
+        screenSize.width,
+        screenSize.height,
+      );
     }
     return Rect.fromLTRB(hinge.right, 0, screenSize.width, screenSize.height);
   }

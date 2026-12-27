@@ -1,8 +1,6 @@
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/adaptive_glass_colors.dart';
-
 /// Translucent Liquid Glass drag-and-drop overlay shown when dragging files or
 /// folders onto a drop target window.
 class GlassDropZone extends StatelessWidget {
@@ -21,7 +19,7 @@ class GlassDropZone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AdaptiveGlassColors.of(context);
+    final colors = GlassTheme.colorsOf(context);
 
     return GlassContainer(
       shape: const LiquidRoundedSuperellipse(borderRadius: 32),

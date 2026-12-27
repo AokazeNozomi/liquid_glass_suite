@@ -55,13 +55,9 @@ class GlassTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
-    final highContrast = GlassTheme.highContrastOf(context);
-    final effectiveStyle =
-        surfaceStyle ?? InheritedGlassSurfaceStyle.of(context);
-    final fg = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B);
-    final placeholderColor =
-        isDark ? const Color(0xFF8E8E96) : const Color(0xFF7A7E86);
+    final colors = GlassTheme.colorsOf(context);
+    final fg = colors.labelPrimary;
+    final placeholderColor = colors.labelSecondary;
 
     Widget? trailing = suffixIcon;
     if (trailing != null && onSuffixTap != null) {
@@ -108,13 +104,14 @@ class GlassTextField extends StatelessWidget {
             ),
           ),
         ),
-        if (trailing != null) ...[
-          const SizedBox(width: 8),
-          trailing,
-        ],
+        if (trailing != null) ...[const SizedBox(width: 8), trailing],
       ],
     );
 
+    final highContrast = GlassTheme.highContrastOf(context);
+    final effectiveStyle =
+        surfaceStyle ?? InheritedGlassSurfaceStyle.of(context);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final resolvedPadding = padding.resolve(Directionality.of(context));
     final effectivePadding = height != null
         ? EdgeInsets.only(
@@ -124,8 +121,9 @@ class GlassTextField extends StatelessWidget {
         : padding;
 
     if (effectiveStyle == GlassSurfaceStyle.solid) {
-      final fillColor =
-          isDark ? const Color(0x16FFFFFF) : const Color(0x0D000000);
+      final fillColor = isDark
+          ? const Color(0x16FFFFFF)
+          : const Color(0x0D000000);
       final borderColor = highContrast
           ? (isDark ? const Color(0x52FFFFFF) : const Color(0x40000000))
           : (isDark ? const Color(0x1AFFFFFF) : const Color(0x12000000));
@@ -208,17 +206,17 @@ class _GlassPasswordFieldState extends State<GlassPasswordField> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
-    final iconColor =
-        isDark ? const Color(0xFFA0A0A8) : const Color(0xFF6A6E75);
+    final colors = GlassTheme.colorsOf(context);
+    final iconColor = colors.labelSecondary;
 
     final eyeToggle = Semantics(
       button: true,
       label: _obscure ? 'Show password' : 'Hide password',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap:
-            widget.enabled ? () => setState(() => _obscure = !_obscure) : null,
+        onTap: widget.enabled
+            ? () => setState(() => _obscure = !_obscure)
+            : null,
         child: SizedBox(
           width: 34,
           height: 34,
@@ -233,7 +231,8 @@ class _GlassPasswordFieldState extends State<GlassPasswordField> {
       ),
     );
 
-    final effectivePadding = widget.padding ??
+    final effectivePadding =
+        widget.padding ??
         (widget.extraTrailing != null
             ? const EdgeInsets.fromLTRB(18, 0, 7, 0)
             : const EdgeInsets.symmetric(horizontal: 16, vertical: 12));
@@ -295,13 +294,9 @@ class GlassPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
-    final highContrast = GlassTheme.highContrastOf(context);
-    final effectiveStyle =
-        surfaceStyle ?? InheritedGlassSurfaceStyle.of(context);
-    final fg = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B);
-    final secondary =
-        isDark ? const Color(0xFF9E9EA6) : const Color(0xFF6B6E75);
+    final colors = GlassTheme.colorsOf(context);
+    final fg = colors.labelPrimary;
+    final secondary = colors.labelSecondary;
 
     final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -339,10 +334,15 @@ class GlassPicker extends StatelessWidget {
       ),
     );
 
+    final highContrast = GlassTheme.highContrastOf(context);
+    final effectiveStyle =
+        surfaceStyle ?? InheritedGlassSurfaceStyle.of(context);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     Widget pill;
     if (effectiveStyle == GlassSurfaceStyle.solid) {
-      final fillColor =
-          isDark ? const Color(0x16FFFFFF) : const Color(0x10000000);
+      final fillColor = isDark
+          ? const Color(0x16FFFFFF)
+          : const Color(0x10000000);
       final borderColor = highContrast
           ? (isDark ? const Color(0x52FFFFFF) : const Color(0x40000000))
           : (isDark ? const Color(0x20FFFFFF) : const Color(0x14000000));

@@ -4,10 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../layout/spread_layout_engine.dart';
 import 'reader_settings_painters.dart';
 
-const Color _kReaderAccent = Color(0xFF0A84FF);
-
-/// Concentric 3-tab header (`Reading` / `Display` / `Controls`) for LG1
-/// Reader Settings.
+/// Concentric 3-tab header (`Reading` / `Display` / `Controls`) backed by
+/// [GlassSegmentedControl].
 class ReaderSettingsTabHeader extends StatelessWidget {
   const ReaderSettingsTabHeader({
     super.key,
@@ -22,111 +20,57 @@ class ReaderSettingsTabHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
-    const h = 52.0;
-    final alignX = -1.0 + selectedIndex.toDouble();
-    return SizedBox(
-      height: h,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final tabW = constraints.maxWidth / 3;
-          return Stack(
-            children: [
-              AnimatedAlign(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment(alignX, 0),
-                child: Container(
-                  width: tabW,
-                  height: h,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(22),
-                    gradient: isDark
-                        ? const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Color(0x36FFFFFF), Color(0x22FFFFFF)],
-                          )
-                        : const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Color(0xF5FFFFFF), Color(0xE6F4F6FB)],
-                          ),
-                    border: Border.all(
-                      color: isDark
-                          ? const Color(0x3EFFFFFF)
-                          : const Color(0x18000000),
-                      width: 0.75,
+    final colors = GlassTheme.colorsOf(context);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    return GlassSegmentedControl(
+      height: 52,
+      borderRadius: 22,
+      padding: EdgeInsets.zero,
+      surfaceStyle: GlassSurfaceStyle.solid,
+      backgroundColor: Colors.transparent,
+      selectedColor: isDark ? const Color(0x2EFFFFFF) : const Color(0xF5FFFFFF),
+      selectedIndex: selectedIndex,
+      onSegmentSelected: onSelected,
+      segments: [
+        for (var i = 0; i < _labels.length; i++)
+          GlassSegment(
+            label: _labels[i],
+            builder: (_, selected, _) {
+              final fg = selected ? colors.labelPrimary : colors.labelSecondary;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 18.5,
+                    height: 18.5,
+                    child: CustomPaint(
+                      painter: ReaderTabIconPainter(index: i, color: fg),
                     ),
                   ),
-                ),
-              ),
-              Row(
-                children: [
-                  for (var i = 0; i < 3; i++)
-                    Expanded(
-                      child: Semantics(
-                        button: true,
-                        selected: i == selectedIndex,
-                        label: _labels[i],
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => onSelected(i),
-                          child: Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SizedBox(
-                                  width: 18.5,
-                                  height: 18.5,
-                                  child: CustomPaint(
-                                    painter: ReaderTabIconPainter(
-                                      index: i,
-                                      color: i == selectedIndex
-                                          ? labelPrimary
-                                          : labelSecondary,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 3.5),
-                                Text(
-                                  _labels[i],
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: i == selectedIndex
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                    letterSpacing: -0.1,
-                                    color: i == selectedIndex
-                                        ? labelPrimary
-                                        : labelSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+                  const SizedBox(height: 3.5),
+                  Text(
+                    _labels[i],
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      letterSpacing: -0.1,
+                      color: fg,
                     ),
+                  ),
                 ],
-              ),
-            ],
-          );
-        },
-      ),
+              );
+            },
+          ),
+      ],
     );
   }
 }
 
-/// Airy frosted capsule selector used inside the Reader Settings popover for
-/// custom icon+label options (Direction, Page Layout, Pillarbox, Page Turn,
-/// Tap Zones).
+/// Airy frosted capsule selector backed by [GlassSegmentedControl] for custom
+/// icon+label options (Direction, Page Layout, Pillarbox, Page Turn, Tap Zones).
 class ReaderCapsuleSelector extends StatelessWidget {
   const ReaderCapsuleSelector({
     super.key,
@@ -149,69 +93,24 @@ class ReaderCapsuleSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final trackFill = isDark
-        ? const Color(0x18FFFFFF)
-        : const Color(0x10000000);
-    final thumbFill = isDark
-        ? const Color(0x38FFFFFF)
-        : const Color(0xF5FFFFFF);
-    final thumbBorder = isDark
-        ? const Color(0x42FFFFFF)
-        : const Color(0x1A000000);
     final idx = selectedIndex.clamp(0, count - 1);
-    final alignX = count <= 1 ? 0.0 : -1.0 + (2.0 * idx / (count - 1));
-
-    return Container(
+    return GlassSegmentedControl(
       height: height,
+      borderRadius: radius,
       padding: const EdgeInsets.all(2.5),
-      decoration: BoxDecoration(
-        color: trackFill,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-      child: LayoutBuilder(
-        builder: (_, constraints) {
-          final segW = constraints.maxWidth / count;
-          return Stack(
-            children: [
-              AnimatedAlign(
-                duration: const Duration(milliseconds: 210),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment(alignX, 0),
-                child: Container(
-                  width: segW,
-                  height: double.infinity,
-                  decoration: BoxDecoration(
-                    color: thumbFill,
-                    borderRadius: BorderRadius.circular(radius - 2.5),
-                    border: Border.all(color: thumbBorder, width: 0.7),
-                  ),
-                ),
-              ),
-              Row(
-                children: [
-                  for (var i = 0; i < count; i++)
-                    Expanded(
-                      child: Semantics(
-                        button: true,
-                        selected: i == idx,
-                        label: accessibilityLabels != null &&
-                                i < accessibilityLabels!.length
-                            ? accessibilityLabels![i]
-                            : null,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => onSelected(i),
-                          child: Center(child: itemBuilder(i, i == idx)),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
+      surfaceStyle: GlassSurfaceStyle.solid,
+      selectedIndex: idx,
+      onSegmentSelected: onSelected,
+      segments: [
+        for (var i = 0; i < count; i++)
+          GlassSegment(
+            label:
+                accessibilityLabels != null && i < accessibilityLabels!.length
+                ? accessibilityLabels![i]
+                : 'Option ${i + 1}',
+            builder: (_, selected, _) => itemBuilder(i, selected),
+          ),
+      ],
     );
   }
 }
@@ -223,13 +122,8 @@ class ReaderSettingsQuietLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final colors = GlassTheme.colorsOf(context);
     final shadows = isDark
         ? const [Shadow(color: Color(0x66000000), blurRadius: 6)]
         : null;
@@ -243,7 +137,7 @@ class ReaderSettingsQuietLabel extends StatelessWidget {
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
               letterSpacing: -0.1,
-              color: labelPrimary.withValues(alpha: 0.85),
+              color: colors.labelPrimary.withValues(alpha: 0.85),
               shadows: shadows,
             ),
           ),
@@ -260,7 +154,7 @@ class ReaderSettingsQuietLabel extends StatelessWidget {
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,
                   letterSpacing: -0.1,
-                  color: labelSecondary,
+                  color: colors.labelSecondary,
                   shadows: shadows,
                 ),
               ),
@@ -286,10 +180,8 @@ class ReaderSettingsQuietRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final colors = GlassTheme.colorsOf(context);
     return IgnorePointer(
       ignoring: !enabled,
       child: AnimatedOpacity(
@@ -306,9 +198,11 @@ class ReaderSettingsQuietRow extends StatelessWidget {
                     fontSize: 13.5,
                     fontWeight: FontWeight.w500,
                     letterSpacing: -0.15,
-                    color: labelPrimary,
+                    color: colors.labelPrimary,
                     shadows: isDark
-                        ? const [Shadow(color: Color(0x66000000), blurRadius: 6)]
+                        ? const [
+                            Shadow(color: Color(0x66000000), blurRadius: 6),
+                          ]
                         : null,
                   ),
                 ),
@@ -338,13 +232,8 @@ class ReaderSettingsSwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
-    final labelTertiary = isDark
-        ? const Color(0xFF636366)
-        : const Color(0xFF8E8E93);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final colors = GlassTheme.colorsOf(context);
     return Semantics(
       toggled: enabled && value,
       label: label,
@@ -362,9 +251,11 @@ class ReaderSettingsSwitchRow extends StatelessWidget {
                     fontSize: 13.5,
                     fontWeight: FontWeight.w500,
                     letterSpacing: -0.15,
-                    color: enabled ? labelPrimary : labelTertiary,
+                    color: enabled ? colors.labelPrimary : colors.labelTertiary,
                     shadows: (enabled && isDark)
-                        ? const [Shadow(color: Color(0x66000000), blurRadius: 6)]
+                        ? const [
+                            Shadow(color: Color(0x66000000), blurRadius: 6),
+                          ]
                         : null,
                   ),
                 ),
@@ -395,15 +286,16 @@ class ReaderBackdropSwatchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final accent = GlassTheme.colorsOf(context).accent;
     return _ReaderSwatchRow<ReaderBackdrop>(
       items: ReaderBackdrop.values,
       selected: selected,
       onSelected: onSelected,
       labelBuilder: (b) => b.label,
       ringColorBuilder: (b) => b == ReaderBackdrop.light
-          ? _kReaderAccent
-          : (isDark ? const Color(0xF2FFFFFF) : _kReaderAccent),
+          ? accent
+          : (isDark ? const Color(0xF2FFFFFF) : accent),
       swatchBuilder: (backdrop, innerR) =>
           _BackdropGlassSwatch(backdrop: backdrop, radius: innerR),
     );
@@ -475,15 +367,16 @@ class ReaderFilterSwatchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final accent = GlassTheme.colorsOf(context).accent;
     return _ReaderSwatchRow<ReaderPageFilter>(
       items: ReaderPageFilter.values,
       selected: selected,
       onSelected: onSelected,
       labelBuilder: (f) => f.label,
       ringColorBuilder: (f) => f == ReaderPageFilter.highContrast
-          ? _kReaderAccent
-          : (isDark ? const Color(0xF2FFFFFF) : _kReaderAccent),
+          ? accent
+          : (isDark ? const Color(0xF2FFFFFF) : accent),
       swatchBuilder: (filter, innerR) => ClipRRect(
         borderRadius: BorderRadius.circular(innerR),
         child: CustomPaint(
@@ -531,10 +424,7 @@ class _ReaderSwatchRow<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final trackFill = isDark
-        ? const Color(0x16FFFFFF)
-        : const Color(0x0D000000);
+    final trackFill = GlassTheme.colorsOf(context).trackFill;
     return Container(
       height: 40,
       padding: const EdgeInsets.all(3),

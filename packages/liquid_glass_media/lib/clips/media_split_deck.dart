@@ -2,7 +2,7 @@ import 'package:adaptive_fold_kit/adaptive_fold_kit.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'clip_bookmark_models.dart';
+import '../models/media_models.dart';
 
 /// Approved Tabletop / Book-Pose companion deck for Video & Audio players:
 /// switches cleanly between **Clips** (saved A–B ranges & timestamps with
@@ -60,10 +60,7 @@ class _MediaSplitDeckState extends State<MediaSplitDeck> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
+    final labelPrimary = GlassTheme.colorsOf(context).labelPrimary;
     final activeTab = _activeTab;
 
     return Padding(
@@ -127,24 +124,15 @@ class _ClipsTab extends StatelessWidget {
   final ValueChanged<MediaClipBookmark>? onSelectClip;
   final ValueChanged<MediaClipBookmark>? onToggleLoopClip;
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
-    final cardFill = isDark ? const Color(0xFF16181F) : const Color(0xFFFFFFFF);
-    final cardBorder = isDark
-        ? const Color(0x1EFFFFFF)
-        : const Color(0x14000000);
-    final trackFill = isDark
-        ? const Color(0x16FFFFFF)
-        : const Color(0x0D000000);
+    final colors = GlassTheme.colorsOf(context);
+    final labelPrimary = colors.labelPrimary;
+    final labelSecondary = colors.labelSecondary;
+    final cardFill = colors.cardFill;
+    final cardBorder = colors.cardBorder;
+    final trackFill = colors.trackFill;
+    final accent = colors.accent;
 
     if (clips.isEmpty) {
       return Center(
@@ -172,12 +160,10 @@ class _ClipsTab extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               decoration: BoxDecoration(
-                color: selected ? _accent.withValues(alpha: 0.2) : cardFill,
+                color: selected ? accent.withValues(alpha: 0.2) : cardFill,
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                  color: selected
-                      ? _accent.withValues(alpha: 0.55)
-                      : cardBorder,
+                  color: selected ? accent.withValues(alpha: 0.55) : cardBorder,
                   width: 0.75,
                 ),
               ),
@@ -203,7 +189,7 @@ class _ClipsTab extends StatelessWidget {
                           clip.formattedRange(),
                           style: TextStyle(
                             fontSize: 12,
-                            color: selected ? _accent : labelSecondary,
+                            color: selected ? accent : labelSecondary,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -224,14 +210,14 @@ class _ClipsTab extends StatelessWidget {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: clip.isLooping
-                                ? _accent.withValues(alpha: 0.22)
+                                ? accent.withValues(alpha: 0.22)
                                 : trackFill,
                           ),
                           alignment: Alignment.center,
                           child: Icon(
                             Icons.repeat_rounded,
                             size: 16,
-                            color: clip.isLooping ? _accent : labelSecondary,
+                            color: clip.isLooping ? accent : labelSecondary,
                           ),
                         ),
                       ),
@@ -257,21 +243,14 @@ class _TranscriptTab extends StatelessWidget {
   final double currentSeconds;
   final ValueChanged<MediaTranscriptCue>? onTapCue;
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
-    final cardFill = isDark ? const Color(0xFF16181F) : const Color(0xFFFFFFFF);
-    final cardBorder = isDark
-        ? const Color(0x1EFFFFFF)
-        : const Color(0x14000000);
+    final colors = GlassTheme.colorsOf(context);
+    final labelPrimary = colors.labelPrimary;
+    final labelSecondary = colors.labelSecondary;
+    final cardFill = colors.cardFill;
+    final cardBorder = colors.cardBorder;
+    final accent = colors.accent;
 
     if (cues.isEmpty) {
       return Center(
@@ -299,10 +278,10 @@ class _TranscriptTab extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
               decoration: BoxDecoration(
-                color: active ? _accent.withValues(alpha: 0.2) : cardFill,
+                color: active ? accent.withValues(alpha: 0.2) : cardFill,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: active ? _accent.withValues(alpha: 0.55) : cardBorder,
+                  color: active ? accent.withValues(alpha: 0.55) : cardBorder,
                   width: 0.7,
                 ),
               ),

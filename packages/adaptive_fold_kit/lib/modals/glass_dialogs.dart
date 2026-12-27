@@ -1,34 +1,35 @@
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/adaptive_glass_colors.dart';
-
-/// Shows a native iOS 26/27 `GlassDialog` confirmation/alert platter.
-Future<bool?> showGlassConfirmDialog({
+/// Shows a native iOS 26/27 `GlassDialog` alert confirmation platter.
+Future<bool?> showGlassAlertConfirmation({
   required BuildContext context,
   required String title,
   String? message,
   required String confirmLabel,
   String cancelLabel = 'Cancel',
   bool destructive = false,
+  bool useRootNavigator = true,
 }) {
-  final colors = AdaptiveGlassColors.of(context);
+  final colors = GlassTheme.colorsOf(context);
+  final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   return GlassDialog.show<bool>(
     context: context,
     title: title,
     message: message,
     barrierDismissible: true,
+    useRootNavigator: useRootNavigator,
     actions: [
       GlassDialogAction(
         label: cancelLabel,
-        onPressed: () => Navigator.of(context).pop(false),
+        onPressed: () => navigator.pop(false),
       ),
       GlassDialogAction(
         label: confirmLabel,
         isPrimary: !destructive,
         isDestructive: destructive,
         tintColor: destructive ? null : colors.accent,
-        onPressed: () => Navigator.of(context).pop(true),
+        onPressed: () => navigator.pop(true),
       ),
     ],
   );
@@ -44,14 +45,17 @@ Future<String?> showGlassTextPromptDialog({
   String initialValue = '',
   String confirmLabel = 'Save',
   String cancelLabel = 'Cancel',
+  bool useRootNavigator = true,
 }) {
-  final colors = AdaptiveGlassColors.of(context);
+  final colors = GlassTheme.colorsOf(context);
+  final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   var currentText = initialValue;
   return GlassDialog.show<String>(
     context: context,
     title: title,
     message: message,
     barrierDismissible: true,
+    useRootNavigator: useRootNavigator,
     content: _GlassTextPromptField(
       initialValue: initialValue,
       placeholder: placeholder,
@@ -60,13 +64,13 @@ Future<String?> showGlassTextPromptDialog({
     actions: [
       GlassDialogAction(
         label: cancelLabel,
-        onPressed: () => Navigator.of(context).pop(null),
+        onPressed: () => navigator.pop(null),
       ),
       GlassDialogAction(
         label: confirmLabel,
         isPrimary: true,
         tintColor: colors.accent,
-        onPressed: () => Navigator.of(context).pop(currentText),
+        onPressed: () => navigator.pop(currentText),
       ),
     ],
   );

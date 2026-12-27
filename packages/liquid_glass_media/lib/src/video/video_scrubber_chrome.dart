@@ -35,26 +35,31 @@ class VideoScrubberRestingStatus extends StatelessWidget {
                     : MainAxisAlignment.end),
           children: [
             if (activeLoopLabel != null && progress < 0.42)
-              _InlineLoopIndicator(label: activeLoopLabel!),
-            Text(
-              restingLabel,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.1,
-                color: Color(0xEAFFFFFF),
-                fontFeatures: [FontFeature.tabularFigures()],
-                shadows: [
-                  Shadow(
-                    color: Color(0x99000000),
-                    blurRadius: 8,
-                    offset: Offset(0, 1),
-                  ),
-                ],
+              Flexible(child: _InlineLoopIndicator(label: activeLoopLabel!)),
+            Flexible(
+              child: Text(
+                restingLabel,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.1,
+                  color: Color(0xEAFFFFFF),
+                  fontFeatures: [FontFeature.tabularFigures()],
+                  shadows: [
+                    Shadow(
+                      color: Color(0x99000000),
+                      blurRadius: 8,
+                      offset: Offset(0, 1),
+                    ),
+                  ],
+                ),
               ),
             ),
             if (activeLoopLabel != null && progress >= 0.42)
-              _InlineLoopIndicator(label: activeLoopLabel!),
+              Flexible(child: _InlineLoopIndicator(label: activeLoopLabel!)),
           ],
         ),
       ),
@@ -77,25 +82,34 @@ class _InlineLoopIndicator extends StatelessWidget {
           size: 13.5,
           color: Color(0xFF7EC4FF),
           shadows: [
-            Shadow(color: Color(0xAA000000), blurRadius: 8, offset: Offset(0, 1)),
+            Shadow(
+              color: Color(0xAA000000),
+              blurRadius: 8,
+              offset: Offset(0, 1),
+            ),
           ],
         ),
         const SizedBox(width: 4),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.1,
-            color: Color(0xFF9CD4FF),
-            fontFeatures: [FontFeature.tabularFigures()],
-            shadows: [
-              Shadow(
-                color: Color(0xAA000000),
-                blurRadius: 8,
-                offset: Offset(0, 1),
-              ),
-            ],
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.1,
+              color: Color(0xFF9CD4FF),
+              fontFeatures: [FontFeature.tabularFigures()],
+              shadows: [
+                Shadow(
+                  color: Color(0xAA000000),
+                  blurRadius: 8,
+                  offset: Offset(0, 1),
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -113,7 +127,7 @@ class VideoScrubberTrackBar extends StatelessWidget {
     required this.centerX,
     required this.edgePad,
     required this.visibility,
-    required this.glassSettings,
+    required this.styleSpec,
     required this.markers,
   });
 
@@ -122,98 +136,113 @@ class VideoScrubberTrackBar extends StatelessWidget {
   final double centerX;
   final double edgePad;
   final double visibility;
-  final LiquidGlassSettings glassSettings;
+  final GlassStyleSpec styleSpec;
   final List<LiquidGlassVideoClipMarker> markers;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
     final radius = height / 2;
-    return LiquidStretch(
-      interactionScale: 1.008,
-      child: LiquidGlass.withOwnLayer(
-        shape: LiquidRoundedSuperellipse(borderRadius: radius),
-        settings: glassSettings,
-        useBackdropGroup: true,
-        appearance: LiquidGlassAppearance.ios27Clear(
-          tint: isDark ? const Color(0x52090B10) : const Color(0x52DCE0E8),
-          visibility: visibility,
-        ),
-        shadows: [
-          BoxShadow(
-            color: Color.fromRGBO(0, 0, 0, (isDark ? 0.45 : 0.22) * visibility),
-            blurRadius: 24 * visibility,
-            offset: Offset(0, 8 * visibility),
-          ),
-        ],
-        child: GlassGlow(
-          child: Opacity(
-            opacity: visibility,
-            child: SizedBox(
-              width: width,
-              height: height,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(radius),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: isDark
-                              ? const [
-                                  Color(0x5206080D),
-                                  Color(0x7004060A),
-                                  Color(0x4C06080D),
-                                ]
-                              : const [
-                                  Color(0x48D0D5DF),
-                                  Color(0x62C6CCD8),
-                                  Color(0x42D0D5DF),
-                                ],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 0,
-                      bottom: 0,
-                      left: 0,
-                      width: (centerX + 12.0).clamp(0.0, width),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: isDark
-                                ? const [
-                                    Color(0x78EAEFF8),
-                                    Color(0xB4FFFFFF),
-                                    Color(0xA4FFFFFF),
-                                    Color(0x00FFFFFF),
-                                  ]
-                                : const [
-                                    Color(0x991C1C1E),
-                                    Color(0xCC1C1C1E),
-                                    Color(0xB41C1C1E),
-                                    Color(0x001C1C1E),
-                                  ],
-                            stops: const [0.0, 0.78, 0.90, 1.0],
-                          ),
-                        ),
-                      ),
-                    ),
-                    for (final marker in markers)
-                      _VideoClipMarkerOverlay(
-                        marker: marker,
-                        barWidth: width,
-                        edgePad: edgePad,
-                      ),
-                  ],
+    final shape = LiquidRoundedSuperellipse(borderRadius: radius);
+    final content = SizedBox(
+      width: width,
+      height: height,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: isDark
+                      ? const [
+                          Color(0x5206080D),
+                          Color(0x7004060A),
+                          Color(0x4C06080D),
+                        ]
+                      : const [
+                          Color(0x48D0D5DF),
+                          Color(0x62C6CCD8),
+                          Color(0x42D0D5DF),
+                        ],
                 ),
               ),
             ),
-          ),
+            Positioned(
+              top: 0,
+              bottom: 0,
+              left: 0,
+              width: (centerX + 12.0).clamp(0.0, width),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: isDark
+                        ? const [
+                            Color(0x78EAEFF8),
+                            Color(0xB4FFFFFF),
+                            Color(0xA4FFFFFF),
+                            Color(0x00FFFFFF),
+                          ]
+                        : const [
+                            Color(0x991C1C1E),
+                            Color(0xCC1C1C1E),
+                            Color(0xB41C1C1E),
+                            Color(0x001C1C1E),
+                          ],
+                    stops: const [0.0, 0.78, 0.90, 1.0],
+                  ),
+                ),
+              ),
+            ),
+            for (final marker in markers)
+              _VideoClipMarkerOverlay(
+                marker: marker,
+                barWidth: width,
+                edgePad: edgePad,
+              ),
+          ],
         ),
+      ),
+    );
+
+    if (reduceTransparency) {
+      return Opacity(
+        opacity: visibility,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: shape.copyWith(
+              side: BorderSide(
+                color: styleSpec.borderColor,
+                width: styleSpec.borderWidth,
+              ),
+            ),
+            color: styleSpec.opaqueFillColor,
+            shadows: styleSpec.shadows,
+          ),
+          child: content,
+        ),
+      );
+    }
+
+    return LiquidStretch(
+      interactionScale: 1.008,
+      child: LiquidGlass.withOwnLayer(
+        shape: shape,
+        settings: styleSpec.settings,
+        useBackdropGroup: true,
+        appearance: styleSpec.appearance.copyWith(visibility: visibility),
+        shadows: [
+          for (final s in styleSpec.shadows)
+            s.copyWith(
+              color: s.color.withValues(alpha: s.color.a * visibility),
+              blurRadius: s.blurRadius * visibility,
+            ),
+        ],
+        child: GlassGlow(child: content),
       ),
     );
   }
@@ -285,43 +314,65 @@ class VideoScrubberLensHandle extends StatelessWidget {
     super.key,
     required this.radius,
     required this.visibility,
-    required this.glassSettings,
+    required this.styleSpec,
   });
 
   final double radius;
   final double visibility;
-  final LiquidGlassSettings glassSettings;
+  final GlassStyleSpec styleSpec;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final shape = LiquidRoundedSuperellipse(borderRadius: radius);
+    final border = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: isDark
+              ? Color.fromRGBO(255, 255, 255, 0.62 * visibility)
+              : Color.fromRGBO(0, 0, 0, 0.22 * visibility),
+          width: 0.9,
+        ),
+      ),
+    );
+
+    if (reduceTransparency) {
+      return IgnorePointer(
+        child: Opacity(
+          opacity: visibility,
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: shape.copyWith(
+                side: BorderSide(
+                  color: styleSpec.borderColor,
+                  width: styleSpec.borderWidth,
+                ),
+              ),
+              color: styleSpec.opaqueFillColor,
+              shadows: styleSpec.shadows,
+            ),
+            child: border,
+          ),
+        ),
+      );
+    }
+
     return IgnorePointer(
       child: LiquidGlass.withOwnLayer(
-        shape: LiquidRoundedSuperellipse(borderRadius: radius),
-        settings: glassSettings,
+        shape: shape,
+        settings: styleSpec.settings,
         useBackdropGroup: true,
-        appearance: LiquidGlassAppearance.ios27Clear(
-          tint: isDark ? const Color(0x20FFFFFF) : const Color(0x50FFFFFF),
-          visibility: visibility,
-        ),
+        appearance: styleSpec.appearance.copyWith(visibility: visibility),
         shadows: [
-          BoxShadow(
-            color: Color.fromRGBO(0, 0, 0, (isDark ? 0.42 : 0.22) * visibility),
-            blurRadius: 14 * visibility,
-            offset: Offset(0, 4 * visibility),
-          ),
-        ],
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(
-              color: isDark
-                  ? Color.fromRGBO(255, 255, 255, 0.62 * visibility)
-                  : Color.fromRGBO(0, 0, 0, 0.22 * visibility),
-              width: 0.9,
+          for (final s in styleSpec.shadows)
+            s.copyWith(
+              color: s.color.withValues(alpha: s.color.a * visibility),
+              blurRadius: s.blurRadius * visibility,
             ),
-          ),
-        ),
+        ],
+        child: border,
       ),
     );
   }

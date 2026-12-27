@@ -29,48 +29,50 @@ void main() {
     expect(find.bySemanticsLabel('Remove from favorites'), findsOneWidget);
   });
 
-  testWidgets('CatalogStage reports truthful runtime and Reduce Transparency status', (
-    tester,
-  ) async {
-    GlassRuntime.resetForTesting(backend: GlassRenderBackend.fakeGlass);
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: GlassTheme(
-          data: GlassThemeData(),
-          child: CatalogStage(child: Text('Preview')),
+  testWidgets(
+    'CatalogStage reports truthful runtime and Reduce Transparency status',
+    (tester) async {
+      GlassRuntime.resetForTesting(backend: GlassRenderBackend.fakeGlass);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: GlassTheme(
+            data: GlassThemeData(),
+            child: CatalogStage(child: Text('Preview')),
+          ),
         ),
-      ),
-    );
-    expect(find.text('FakeGlass · fallback'), findsOneWidget);
+      );
+      expect(find.text('FakeGlass · fallback'), findsOneWidget);
 
-    GlassRuntime.resetForTesting(backend: GlassRenderBackend.nativeGpu);
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: GlassTheme(
-          data: GlassThemeData(),
-          child: CatalogStage(child: Text('Preview')),
+      GlassRuntime.resetForTesting(backend: GlassRenderBackend.nativeGpu);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: GlassTheme(
+            data: GlassThemeData(),
+            child: CatalogStage(child: Text('Preview')),
+          ),
         ),
-      ),
-    );
-    expect(find.text('Native · Flutter GPU'), findsOneWidget);
+      );
+      expect(find.text('Native · Flutter GPU'), findsOneWidget);
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: GlassTheme(
-          data: GlassThemeData(reduceTransparency: true),
-          child: CatalogStage(child: Text('Preview')),
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: GlassTheme(
+            data: GlassThemeData(reduceTransparency: true),
+            child: CatalogStage(child: Text('Preview')),
+          ),
         ),
-      ),
-    );
-    expect(find.text('Opaque · Reduce Transparency'), findsOneWidget);
-  });
+      );
+      expect(find.text('Opaque · Reduce Transparency'), findsOneWidget);
+    },
+  );
 
   testWidgets('Switch fixture keeps interactive state in a StatefulWidget', (
     tester,
   ) async {
     await tester.pumpWidget(
       const Catalog(
-        initialRoute: '/?path=controls/glassswitch/off&theme=name:Light&preview',
+        initialRoute:
+            '/?path=controls/glassswitch/off&theme=name:Light&preview',
       ),
     );
     await tester.pump();

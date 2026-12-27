@@ -13,13 +13,18 @@ import '../theme/glass_theme.dart';
 /// Descriptor for a single segment inside [GlassSegmentedControl].
 @immutable
 class GlassSegment {
-  const GlassSegment({required this.label, this.icon});
+  const GlassSegment({required this.label, this.icon, this.builder});
 
-  /// Display text for the segment.
+  /// Display text and accessibility label for the segment.
   final String label;
 
   /// Optional leading icon widget.
   final Widget? icon;
+
+  /// Optional custom content builder overriding default [icon] + [label]
+  /// layout (for example, stacked icons or visual schematics).
+  final Widget Function(BuildContext context, bool isSelected, Color color)?
+  builder;
 }
 
 /// Interactive iOS 27 segmented control with a spring-animated gliding
@@ -138,7 +143,12 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
       return;
     }
     _positionController.animateWith(
-      SpringSimulation(_slideSpring, _positionController.value, target, velocity),
+      SpringSimulation(
+        _slideSpring,
+        _positionController.value,
+        target,
+        velocity,
+      ),
     );
   }
 
@@ -155,8 +165,10 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
   }
 
   int _indexForLocalX(double localX, double trackWidth) {
-    final innerWidth =
-        (trackWidth - widget.padding.horizontal).clamp(1.0, double.infinity);
+    final innerWidth = (trackWidth - widget.padding.horizontal).clamp(
+      1.0,
+      double.infinity,
+    );
     final segWidth = innerWidth / widget.segments.length;
     final raw = ((localX - widget.padding.left) / segWidth).floor();
     return _clampedIndex(raw);
@@ -177,8 +189,10 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
   void _handlePanUpdate(DragUpdateDetails details, double trackWidth) {
     final count = widget.segments.length;
     if (count <= 1) return;
-    final innerWidth =
-        (trackWidth - widget.padding.horizontal).clamp(1.0, double.infinity);
+    final innerWidth = (trackWidth - widget.padding.horizontal).clamp(
+      1.0,
+      double.infinity,
+    );
     final segWidth = innerWidth / count;
     final nextPos = (_positionController.value + details.delta.dx / segWidth)
         .clamp(0.0, (count - 1).toDouble());
@@ -204,17 +218,26 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
     });
     _setLensActive(false);
     _animateToIndex(target.toDouble(), velocity: velocitySegs.clamp(-6.0, 6.0));
-    if (target != widget.selectedIndex) {
+    if (target != _lastHapticIndex) {
+      _lastHapticIndex = target;
       GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.selection);
+    }
+    if (target != widget.selectedIndex) {
       widget.onSegmentSelected(target);
+    } else {
+      _animateToIndex(
+        target.toDouble(),
+        velocity: velocitySegs.clamp(-6.0, 6.0),
+      );
     }
   }
 
   void _handleTap(int index) {
-    GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.selection);
-    _animateToIndex(index.toDouble());
     if (index != widget.selectedIndex) {
+      GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.selection);
       widget.onSegmentSelected(index);
+    } else {
+      _animateToIndex(index.toDouble());
     }
   }
 
@@ -230,25 +253,32 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
     final innerRadius = (radius - widget.padding.top).clamp(4.0, radius);
     final count = widget.segments.length;
 
-    final restingFill = widget.selectedColor ??
+    final restingFill =
+        widget.selectedColor ??
         (reduceTransparency
             ? (isDark ? const Color(0xFF48484A) : CupertinoColors.white)
             : (isDark ? const Color(0x28FFFFFF) : const Color(0xD8FFFFFF)));
-    final activeLabelColor =
-        isDark ? CupertinoColors.white : const Color(0xFF111318);
-    final inactiveLabelColor =
-        isDark ? const Color(0xB8FFFFFF) : const Color(0xA6111318);
+    final activeLabelColor = isDark
+        ? CupertinoColors.white
+        : const Color(0xFF111318);
+    final inactiveLabelColor = isDark
+        ? const Color(0xB8FFFFFF)
+        : const Color(0xA6111318);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final totalWidth = constraints.hasBoundedWidth
             ? constraints.maxWidth
             : count * 92.0 + widget.padding.horizontal;
-        final innerWidth =
-            (totalWidth - widget.padding.horizontal).clamp(0.0, double.infinity);
+        final innerWidth = (totalWidth - widget.padding.horizontal).clamp(
+          0.0,
+          double.infinity,
+        );
         final segWidth = count > 0 ? innerWidth / count : 0.0;
-        final pillHeight =
-            (widget.height - widget.padding.vertical).clamp(0.0, widget.height);
+        final pillHeight = (widget.height - widget.padding.vertical).clamp(
+          0.0,
+          widget.height,
+        );
 
         final interactive = GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -268,9 +298,10 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
             setState(() => _isPressed = true);
             _setLensActive(true);
           },
-          onTapUp: (_) {
+          onTapUp: (d) {
             setState(() => _isPressed = false);
             _setLensActive(false);
+            _handleTap(_indexForLocalX(d.localPosition.dx, totalWidth));
           },
           onTapCancel: () {
             setState(() => _isPressed = false);
@@ -289,8 +320,9 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
                   -0.08,
                   (count - 1) + 0.08,
                 );
-                final lensT =
-                    Curves.easeOutCubic.transform(_lensController.value);
+                final lensT = Curves.easeOutCubic.transform(
+                  _lensController.value,
+                );
                 final scale = ui.lerpDouble(1.0, 1.04, lensT)!;
                 final squash =
                     (_velocityX.abs() / 60.0).clamp(0.0, 0.06) * lensT;
@@ -325,8 +357,7 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
                             ),
                           ],
                           scaleX: activeTransform ? scale + squash : 1.0,
-                          scaleY:
-                              activeTransform ? scale - squash * 0.5 : 1.0,
+                          scaleY: activeTransform ? scale - squash * 0.5 : 1.0,
                         ),
                       ),
                     ),
@@ -341,22 +372,14 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
                                   button: true,
                                   selected: i == activeIdx,
                                   label: widget.segments[i].label,
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () => _handleTap(i),
-                                    child: Center(
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                        ),
-                                        child: _SegmentLabel(
-                                          segment: widget.segments[i],
-                                          color: i == activeIdx
-                                              ? activeLabelColor
-                                              : inactiveLabelColor,
-                                          isSelected: i == activeIdx,
-                                        ),
-                                      ),
+                                  onTap: () => _handleTap(i),
+                                  child: Center(
+                                    child: _SegmentLabel(
+                                      segment: widget.segments[i],
+                                      color: i == activeIdx
+                                          ? activeLabelColor
+                                          : inactiveLabelColor,
+                                      isSelected: i == activeIdx,
                                     ),
                                   ),
                                 ),
@@ -374,7 +397,8 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
 
         final trackShape = LiquidRoundedSuperellipse(borderRadius: radius);
         if (effectiveStyle == GlassSurfaceStyle.solid) {
-          final trackFill = widget.backgroundColor ??
+          final trackFill =
+              widget.backgroundColor ??
               widget.tintColor ??
               (isDark ? const Color(0x16FFFFFF) : const Color(0x12000000));
           final borderColor = highContrast
@@ -421,33 +445,40 @@ class _SegmentLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        if (segment.icon != null) ...[
-          IconTheme.merge(
-            data: IconThemeData(size: 16, color: color),
-            child: segment.icon!,
-          ),
-          if (segment.label.isNotEmpty) const SizedBox(width: 5),
-        ],
-        if (segment.label.isNotEmpty)
-          Flexible(
-            child: Text(
-              segment.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                letterSpacing: -0.15,
-                color: color,
-                decoration: TextDecoration.none,
+    final customBuilder = segment.builder;
+    if (customBuilder != null) {
+      return customBuilder(context, isSelected, color);
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (segment.icon != null) ...[
+            IconTheme.merge(
+              data: IconThemeData(size: 16, color: color),
+              child: segment.icon!,
+            ),
+            if (segment.label.isNotEmpty) const SizedBox(width: 5),
+          ],
+          if (segment.label.isNotEmpty)
+            Flexible(
+              child: Text(
+                segment.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  letterSpacing: -0.15,
+                  color: color,
+                  decoration: TextDecoration.none,
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

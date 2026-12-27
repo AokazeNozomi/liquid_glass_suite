@@ -60,7 +60,6 @@ class GlassLayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = GlassTheme.of(context);
     final brightness = GlassTheme.brightnessOf(context);
-    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
     final highContrast = GlassTheme.highContrastOf(context);
     final spec = GlassPresets.resolve(
       brightness: brightness,
@@ -68,7 +67,6 @@ class GlassLayer extends StatelessWidget {
       role: role,
       tintAmount: theme.tintAmount,
       tintOverride: tintOverride,
-      reduceTransparency: reduceTransparency,
       highContrast: highContrast,
     );
 

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'fold_geometry.dart';
@@ -95,8 +97,7 @@ class AdaptiveLayoutSpec {
     // Otherwise use the full-height floating sidebar on landscape / desktop
     // canvases, keeping tall portrait iPads full-bleed with the centered bottom
     // Liquid Glass dock.
-    final navMode =
-        (fold.isBookHalfOpened || (w >= 840 && w >= h) || w >= 1200)
+    final navMode = (fold.isBookHalfOpened || (w >= 840 && w >= h) || w >= 1200)
         ? GlassNavChromeMode.pinnedSidebar
         : GlassNavChromeMode.bottomDock;
 
@@ -105,7 +106,7 @@ class AdaptiveLayoutSpec {
         : (w >= 1024 ? 264.0 : 236.0);
 
     final contentWidth = navMode == GlassNavChromeMode.pinnedSidebar
-        ? (w - sidebarWidth - 12).clamp(320.0, w)
+        ? math.max(0.0, w - sidebarWidth - 12)
         : w;
 
     final int gridColumns;
@@ -126,8 +127,7 @@ class AdaptiveLayoutSpec {
     final centeredModals = w >= 600;
     final autoDoublePageSpread =
         fold.isBookHalfOpened || (w >= 760 && aspect >= 1.15);
-    final twoPaneStage =
-        fold.isBookHalfOpened || (w >= 780 && aspect >= 1.15);
+    final twoPaneStage = fold.isBookHalfOpened || (w >= 780 && aspect >= 1.15);
 
     return AdaptiveLayoutSpec(
       size: size,

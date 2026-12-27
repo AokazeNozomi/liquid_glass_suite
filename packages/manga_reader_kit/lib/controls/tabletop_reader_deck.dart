@@ -62,14 +62,9 @@ class _TabletopReaderDeckState extends State<TabletopReaderDeck> {
     GlassSegment(label: 'Pages'),
   ];
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
+    final labelPrimary = GlassTheme.colorsOf(context).labelPrimary;
     final activeTab = _activeTab;
 
     return Padding(
@@ -99,7 +94,7 @@ class _TabletopReaderDeckState extends State<TabletopReaderDeck> {
                     size: 16,
                     filled: widget.isCurrentPageBookmarked,
                     color: widget.isCurrentPageBookmarked
-                        ? _accent
+                        ? GlassTheme.colorsOf(context).accent
                         : labelPrimary,
                   ),
                   onPressed: widget.onToggleBookmarkCurrentPage,
@@ -151,24 +146,15 @@ class _ChaptersTab extends StatelessWidget {
   final int currentPage;
   final ValueChanged<int> onJumpToPage;
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
-    final labelTertiary = isDark
-        ? const Color(0xFF636366)
-        : const Color(0xFF8E8E93);
-    final cardFill = isDark ? const Color(0xFF16181F) : const Color(0xFFFFFFFF);
-    final cardBorder = isDark
-        ? const Color(0x1EFFFFFF)
-        : const Color(0x14000000);
+    final colors = GlassTheme.colorsOf(context);
+    final labelPrimary = colors.labelPrimary;
+    final labelSecondary = colors.labelSecondary;
+    final labelTertiary = colors.labelTertiary;
+    final cardFill = colors.cardFill;
+    final cardBorder = colors.cardBorder;
+    final accent = colors.accent;
 
     if (chapters.isEmpty) {
       return Center(
@@ -198,11 +184,11 @@ class _ChaptersTab extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               decoration: BoxDecoration(
-                color: isCurrent ? _accent.withValues(alpha: 0.2) : cardFill,
+                color: isCurrent ? accent.withValues(alpha: 0.2) : cardFill,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: isCurrent
-                      ? _accent.withValues(alpha: 0.55)
+                      ? accent.withValues(alpha: 0.55)
                       : cardBorder,
                   width: 0.75,
                 ),
@@ -247,7 +233,7 @@ class _ChaptersTab extends StatelessWidget {
                     '${ch.pageCount}p',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: isCurrent ? _accent : labelTertiary,
+                      color: isCurrent ? accent : labelTertiary,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -274,21 +260,14 @@ class _BookmarksTab extends StatelessWidget {
   final Widget Function(BuildContext context, int pageIndex) pageThumbBuilder;
   final ValueChanged<int> onJumpToPage;
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
-    final cardFill = isDark ? const Color(0xFF16181F) : const Color(0xFFFFFFFF);
-    final cardBorder = isDark
-        ? const Color(0x1EFFFFFF)
-        : const Color(0x14000000);
+    final colors = GlassTheme.colorsOf(context);
+    final labelPrimary = colors.labelPrimary;
+    final labelSecondary = colors.labelSecondary;
+    final cardFill = colors.cardFill;
+    final cardBorder = colors.cardBorder;
+    final accent = colors.accent;
 
     if (bookmarks.isEmpty) {
       return Center(
@@ -316,11 +295,11 @@ class _BookmarksTab extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: isCurrent ? _accent.withValues(alpha: 0.2) : cardFill,
+                color: isCurrent ? accent.withValues(alpha: 0.2) : cardFill,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: isCurrent
-                      ? _accent.withValues(alpha: 0.55)
+                      ? accent.withValues(alpha: 0.55)
                       : cardBorder,
                   width: 0.75,
                 ),
@@ -367,11 +346,11 @@ class _BookmarksTab extends StatelessWidget {
                   ),
                   Text(
                     'Page ${bm.pageIndex + 1}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: _accent,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                      color: accent,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
@@ -401,14 +380,11 @@ class _PagesGridTab extends StatelessWidget {
   final Widget Function(BuildContext context, int pageIndex) pageThumbBuilder;
   final ValueChanged<int> onJumpToPage;
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBorder = isDark
-        ? const Color(0x1EFFFFFF)
-        : const Color(0x14000000);
+    final colors = GlassTheme.colorsOf(context);
+    final cardBorder = colors.cardBorder;
+    final accent = colors.accent;
     final cols = pageGridColumns.clamp(4, 8);
 
     return GlassPinchColumnZoom(
@@ -440,7 +416,7 @@ class _PagesGridTab extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isCurrent ? _accent : cardBorder,
+                    color: isCurrent ? accent : cardBorder,
                     width: isCurrent ? 2.0 : 0.6,
                   ),
                 ),
@@ -459,7 +435,7 @@ class _PagesGridTab extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: isCurrent
-                              ? _accent
+                              ? accent
                               : Colors.black.withValues(alpha: 0.62),
                           borderRadius: BorderRadius.circular(5),
                         ),

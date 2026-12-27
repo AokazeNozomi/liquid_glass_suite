@@ -61,15 +61,15 @@ class _GlassScrollEdgeEffectState extends State<GlassScrollEdgeEffect> {
   double _bottomFactor = 0.0;
 
   double _ramp(double distance) {
+    if (widget.rampDistance <= 0) return distance > 0 ? 1.0 : 0.0;
     final t = (distance / widget.rampDistance).clamp(0.0, 1.0);
     return t * t * (3.0 - 2.0 * t);
   }
 
-  bool _handleScroll(ScrollNotification notification) {
-    if (notification.depth != 0) return false;
-    final metrics = notification.metrics;
-    final nextTop =
-        widget.fadeTop ? _ramp(metrics.pixels - metrics.minScrollExtent) : 0.0;
+  void _updateFromMetrics(ScrollMetrics metrics) {
+    final nextTop = widget.fadeTop
+        ? _ramp(metrics.pixels - metrics.minScrollExtent)
+        : 0.0;
     final nextBottom = widget.fadeBottom
         ? _ramp(metrics.maxScrollExtent - metrics.pixels)
         : 0.0;
@@ -80,6 +80,17 @@ class _GlassScrollEdgeEffectState extends State<GlassScrollEdgeEffect> {
         _bottomFactor = nextBottom;
       });
     }
+  }
+
+  bool _handleScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    _updateFromMetrics(notification.metrics);
+    return false;
+  }
+
+  bool _handleMetrics(ScrollMetricsNotification notification) {
+    if (notification.depth != 0) return false;
+    _updateFromMetrics(notification.metrics);
     return false;
   }
 
@@ -90,50 +101,54 @@ class _GlassScrollEdgeEffectState extends State<GlassScrollEdgeEffect> {
     final tint = isDark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
     final showTop = widget.fadeTop && _topFactor > 0.001;
     final showBottom = widget.fadeBottom && _bottomFactor > 0.001;
-    final effectiveStyle =
-        reduceTransparency ? GlassScrollEdgeStyle.soft : widget.style;
+    final effectiveStyle = reduceTransparency
+        ? GlassScrollEdgeStyle.soft
+        : widget.style;
 
-    return NotificationListener<ScrollNotification>(
-      onNotification: _handleScroll,
-      child: Stack(
-        fit: StackFit.passthrough,
-        children: [
-          widget.child,
-          if (showTop)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: widget.topFadeHeight,
-              child: IgnorePointer(
-                child: _ScrollEdgeStrip(
-                  isTop: true,
-                  factor: _topFactor,
-                  style: effectiveStyle,
-                  maxSigma: widget.maxSigma,
-                  tint: tint,
-                  isDark: isDark,
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: _handleMetrics,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _handleScroll,
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            widget.child,
+            if (showTop)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: widget.topFadeHeight,
+                child: IgnorePointer(
+                  child: _ScrollEdgeStrip(
+                    isTop: true,
+                    factor: _topFactor,
+                    style: effectiveStyle,
+                    maxSigma: widget.maxSigma,
+                    tint: tint,
+                    isDark: isDark,
+                  ),
                 ),
               ),
-            ),
-          if (showBottom)
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              height: widget.bottomFadeHeight,
-              child: IgnorePointer(
-                child: _ScrollEdgeStrip(
-                  isTop: false,
-                  factor: _bottomFactor,
-                  style: effectiveStyle,
-                  maxSigma: widget.maxSigma,
-                  tint: tint,
-                  isDark: isDark,
+            if (showBottom)
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                height: widget.bottomFadeHeight,
+                child: IgnorePointer(
+                  child: _ScrollEdgeStrip(
+                    isTop: false,
+                    factor: _bottomFactor,
+                    style: effectiveStyle,
+                    maxSigma: widget.maxSigma,
+                    tint: tint,
+                    isDark: isDark,
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -180,13 +195,13 @@ class _ScrollEdgeStrip extends StatelessWidget {
       return gradient;
     }
 
-    // Stepped non-overlapping horizontal BackdropFilter bands avoid ShaderMask
-    // backdrop incompatibilities on Impeller while staying shader-free.
+    // Stepped non-overlapping horizontal BackdropFilter.grouped bands avoid
+    // ShaderMask backdrop incompatibilities on Impeller and share one copy.
     final bands = <Widget>[
       for (var i = 0; i < _bandCount; i++)
         Expanded(
           child: ClipRect(
-            child: BackdropFilter(
+            child: BackdropFilter.grouped(
               filter: ui.ImageFilter.blur(
                 sigmaX: _sigmaForBand(i),
                 sigmaY: _sigmaForBand(i),
@@ -197,14 +212,14 @@ class _ScrollEdgeStrip extends StatelessWidget {
         ),
     ];
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Column(
-          children: isTop ? bands : bands.reversed.toList(),
-        ),
-        gradient,
-      ],
+    return BackdropGroup(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Column(children: isTop ? bands : bands.reversed.toList()),
+          gradient,
+        ],
+      ),
     );
   }
 

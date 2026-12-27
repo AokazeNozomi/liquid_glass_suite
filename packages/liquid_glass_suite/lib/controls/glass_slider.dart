@@ -90,8 +90,18 @@ class _GlassSliderState extends State<GlassSlider>
 
   // -1 at min, +1 at max, 0 strictly between endpoints.
   int _lastBoundarySide = 0;
+  bool _scrubbing = false;
+  late double _lastEmittedValue = widget.value;
 
   bool get _enabled => widget.onChanged != null;
+
+  @override
+  void didUpdateWidget(GlassSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_scrubbing) {
+      _lastEmittedValue = widget.value;
+    }
+  }
 
   double get _normalized {
     final span = widget.max - widget.min;
@@ -127,7 +137,12 @@ class _GlassSliderState extends State<GlassSlider>
       return;
     }
     _overscrollController.animateWith(
-      SpringSimulation(_overscrollSpring, _overscrollController.value, 0.0, 0.0),
+      SpringSimulation(
+        _overscrollSpring,
+        _overscrollController.value,
+        0.0,
+        0.0,
+      ),
     );
   }
 
@@ -161,8 +176,10 @@ class _GlassSliderState extends State<GlassSlider>
     }
 
     if (allowOverscroll && !GlassTheme.reduceMotionOf(context)) {
-      final usable =
-          (totalWidth - widget.thumbWidth).clamp(1.0, double.infinity);
+      final usable = (totalWidth - widget.thumbWidth).clamp(
+        1.0,
+        double.infinity,
+      );
       final rawPx =
           (rawT < 0.0 ? rawT : (rawT > 1.0 ? rawT - 1.0 : 0.0)) * usable;
       final resisted = rawPx == 0.0
@@ -173,10 +190,18 @@ class _GlassSliderState extends State<GlassSlider>
       _overscrollController.value = 0.0;
     }
 
-    if (isStart) {
+    if (isStart && !_scrubbing) {
+      _scrubbing = true;
       widget.onChangeStart?.call(next);
     }
+    _lastEmittedValue = next;
     widget.onChanged!(next);
+  }
+
+  void _endScrub() {
+    if (!_scrubbing) return;
+    _scrubbing = false;
+    widget.onChangeEnd?.call(_lastEmittedValue);
   }
 
   @override
@@ -185,19 +210,23 @@ class _GlassSliderState extends State<GlassSlider>
     final theme = GlassTheme.of(context);
     final highContrast = GlassTheme.highContrastOf(context);
     final activeColor = widget.activeColor ?? theme.accentColor;
-    final inactiveColor = widget.inactiveColor ??
+    final inactiveColor =
+        widget.inactiveColor ??
         (isDark ? const Color(0x30FFFFFF) : const Color(0x1F000000));
 
-    final controlHeight =
-        widget.thumbHeight > 32 ? widget.thumbHeight + 6 : 32.0;
+    final controlHeight = widget.thumbHeight > 32
+        ? widget.thumbHeight + 6
+        : 32.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final totalWidth = constraints.hasBoundedWidth
             ? constraints.maxWidth
             : 220.0;
-        final usableWidth =
-            (totalWidth - widget.thumbWidth).clamp(0.0, totalWidth);
+        final usableWidth = (totalWidth - widget.thumbWidth).clamp(
+          0.0,
+          totalWidth,
+        );
         final t = _normalized;
 
         Widget slider = Semantics(
@@ -219,13 +248,10 @@ class _GlassSliderState extends State<GlassSlider>
                   }
                 : null,
             onTapUp: _enabled
-                ? (d) {
+                ? (_) {
                     _setLens(false);
                     _releaseOverscroll();
-                    final next = _valueFromNormalized(
-                      _rawNormalizedForLocalX(d.localPosition.dx, totalWidth),
-                    );
-                    widget.onChangeEnd?.call(next);
+                    _endScrub();
                   }
                 : null,
             onTapCancel: _enabled
@@ -257,13 +283,14 @@ class _GlassSliderState extends State<GlassSlider>
                 ? (_) {
                     _setLens(false);
                     _releaseOverscroll();
-                    widget.onChangeEnd?.call(widget.value);
+                    _endScrub();
                   }
                 : null,
             onHorizontalDragCancel: _enabled
                 ? () {
                     _setLens(false);
                     _releaseOverscroll();
+                    _scrubbing = false;
                   }
                 : null,
             child: SizedBox(
@@ -275,16 +302,19 @@ class _GlassSliderState extends State<GlassSlider>
                   _overscrollController,
                 ]),
                 builder: (context, _) {
-                  final lensT =
-                      Curves.easeOutCubic.transform(_lensController.value);
+                  final lensT = Curves.easeOutCubic.transform(
+                    _lensController.value,
+                  );
                   final overscroll = _overscrollController.value;
                   final thumbScale = ui.lerpDouble(1.0, 1.14, lensT)!;
                   final thumbLeft = usableWidth * t;
                   final thumbCenterX = thumbLeft + widget.thumbWidth / 2;
                   final trackTop = (controlHeight - widget.trackHeight) / 2;
                   final thumbTop = (controlHeight - widget.thumbHeight) / 2;
-                  final stretchAmount =
-                      (overscroll.abs() / totalWidth).clamp(0.0, 0.06);
+                  final stretchAmount = (overscroll.abs() / totalWidth).clamp(
+                    0.0,
+                    0.06,
+                  );
 
                   Widget content = Stack(
                     clipBehavior: Clip.none,

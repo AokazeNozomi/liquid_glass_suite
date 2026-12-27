@@ -15,7 +15,6 @@ class GlassGroupedSection extends StatelessWidget {
     required this.children,
     this.margin = const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     this.borderRadius = 26,
-    this.surfaceStyle = GlassSurfaceStyle.solid,
   });
 
   final Widget? header;
@@ -23,21 +22,16 @@ class GlassGroupedSection extends StatelessWidget {
   final List<Widget> children;
   final EdgeInsetsGeometry margin;
   final double borderRadius;
-  final GlassSurfaceStyle surfaceStyle;
 
   @override
   Widget build(BuildContext context) {
     final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final highContrast = GlassTheme.highContrastOf(context);
-    final cardColor = isDark ? const Color(0xFF16181F) : CupertinoColors.white;
-    final borderColor = highContrast
-        ? (isDark ? const Color(0x52FFFFFF) : const Color(0x40000000))
-        : (isDark ? const Color(0x1CFFFFFF) : const Color(0x12000000));
-    final separatorColor = highContrast
-        ? (isDark ? const Color(0x40FFFFFF) : const Color(0x33000000))
-        : (isDark ? const Color(0x18FFFFFF) : const Color(0x12000000));
-    final captionColor =
-        isDark ? const Color(0xFF8E8E96) : const Color(0xFF6E6E73);
+    final colors = GlassTheme.colorsOf(context);
+    final cardColor = isDark ? colors.cardFill : CupertinoColors.white;
+    final borderColor = colors.cardBorder;
+    final separatorColor = colors.separator;
+    final captionColor = colors.labelSecondary;
 
     final separated = <Widget>[];
     for (var i = 0; i < children.length; i++) {
@@ -154,17 +148,14 @@ class _GlassListTileState extends State<GlassListTile> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final reduceMotion = GlassTheme.reduceMotionOf(context);
-    final fg = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B);
-    final secondary =
-        isDark ? const Color(0xFF9898A0) : const Color(0xFF6E6E73);
-    final pressBg =
-        isDark ? const Color(0x16FFFFFF) : const Color(0x0D000000);
+    final colors = GlassTheme.colorsOf(context);
+    final fg = colors.labelPrimary;
+    final secondary = colors.labelSecondary;
+    final pressBg = colors.trackFill;
 
     Widget row = AnimatedContainer(
-      duration:
-          reduceMotion ? Duration.zero : const Duration(milliseconds: 90),
+      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 90),
       color: _pressed && _interactive ? pressBg : _transparent,
       padding: widget.padding,
       constraints: const BoxConstraints(minHeight: 48),

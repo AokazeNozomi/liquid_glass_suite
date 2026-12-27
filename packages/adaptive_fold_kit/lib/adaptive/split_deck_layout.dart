@@ -46,32 +46,65 @@ class HingeSplitDeckLayout extends StatelessWidget {
 
     final hinge = geo.hingeBounds!;
 
-    if (geo.isTabletop) {
-      final topHeight = math.max(0.0, hinge.top - hingePadding);
-      final hingeBand = hinge.height + hingePadding * 2;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(height: topHeight, width: double.infinity, child: primaryPane),
-          SizedBox(height: hingeBand),
-          Expanded(child: secondaryDeck),
-        ],
-      );
-    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final box = context.findRenderObject() as RenderBox?;
+        final origin = (box != null && box.hasSize && box.attached)
+            ? box.localToGlobal(Offset.zero)
+            : MediaQuery.paddingOf(context).topLeft;
 
-    // Book Pose (vertical hinge)
-    final leftWidth = math.max(0.0, hinge.left - hingePadding);
-    final hingeBand = hinge.width + hingePadding * 2;
-    final leading = swapBookPanes ? secondaryDeck : primaryPane;
-    final trailing = swapBookPanes ? primaryPane : secondaryDeck;
+        if (geo.isTabletop) {
+          final maxH = constraints.hasBoundedHeight
+              ? constraints.maxHeight
+              : MediaQuery.sizeOf(context).height;
+          final localTop = hinge.top - origin.dy;
+          final topHeight = math.max(
+            0.0,
+            math.min(maxH, localTop - hingePadding),
+          );
+          final hingeBand = math.max(
+            0.0,
+            math.min(maxH - topHeight, hinge.height + hingePadding * 2),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: topHeight,
+                width: double.infinity,
+                child: primaryPane,
+              ),
+              SizedBox(height: hingeBand),
+              Expanded(child: secondaryDeck),
+            ],
+          );
+        }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(width: leftWidth, height: double.infinity, child: leading),
-        SizedBox(width: hingeBand),
-        Expanded(child: trailing),
-      ],
+        // Book Pose (vertical hinge)
+        final maxW = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        final localLeft = hinge.left - origin.dx;
+        final leftWidth = math.max(
+          0.0,
+          math.min(maxW, localLeft - hingePadding),
+        );
+        final hingeBand = math.max(
+          0.0,
+          math.min(maxW - leftWidth, hinge.width + hingePadding * 2),
+        );
+        final leading = swapBookPanes ? secondaryDeck : primaryPane;
+        final trailing = swapBookPanes ? primaryPane : secondaryDeck;
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(width: leftWidth, height: double.infinity, child: leading),
+            SizedBox(width: hingeBand),
+            Expanded(child: trailing),
+          ],
+        );
+      },
     );
   }
 }
@@ -101,25 +134,39 @@ class FoldSafeCenter extends StatelessWidget {
     if (!geo.isTabletop || hinge == null) {
       return Center(child: child);
     }
-    final topHeight = math.max(0.0, hinge.top - hingePadding);
-    if (topHeight <= topClearance + 120) {
-      return Center(child: child);
-    }
-    return Align(
-      alignment: Alignment.topCenter,
-      child: SizedBox(
-        height: topHeight,
-        width: double.infinity,
-        child: Padding(
-          padding: EdgeInsets.only(top: topClearance),
-          child: Center(
-            child: SingleChildScrollView(
-              physics: const ClampingScrollPhysics(),
-              child: child,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final box = context.findRenderObject() as RenderBox?;
+        final originY = (box != null && box.hasSize && box.attached)
+            ? box.localToGlobal(Offset.zero).dy
+            : MediaQuery.paddingOf(context).top;
+        final maxH = constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : MediaQuery.sizeOf(context).height;
+        final topHeight = math.max(
+          0.0,
+          math.min(maxH, hinge.top - originY - hingePadding),
+        );
+        if (topHeight <= topClearance + 120) {
+          return Center(child: child);
+        }
+        return Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            height: topHeight,
+            width: double.infinity,
+            child: Padding(
+              padding: EdgeInsets.only(top: topClearance),
+              child: Center(
+                child: SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  child: child,
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

@@ -3,17 +3,13 @@ import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../captions/dual_captions_menu.dart';
-import '../clips/clip_bookmark_models.dart';
 import '../clips/clip_bookmarks_popover.dart';
+import '../models/media_models.dart';
 
 /// Shared top-right `[Bookmark]` + merged `[Captions | Mute]` Liquid Glass
 /// media action cluster used by both Audio and Video players, with bidirectional
 /// morphing into [ClipBookmarksPopoverContent] and [DualCaptionsMenu].
-///
-/// All child surfaces stay grouped (`useOwnLayer: false`, default filled glass)
-/// so they participate in the parent [GlassLayer]'s
-/// `LiquidGlassBlendGroup` and optically merge together.
-class MediaActionPlatter extends StatefulWidget {
+class MediaActionPlatter extends StatelessWidget {
   const MediaActionPlatter({
     super.key,
     required this.currentSeconds,
@@ -57,22 +53,41 @@ class MediaActionPlatter extends StatefulWidget {
   final VoidCallback onToggleMute;
   final bool clear;
 
-  @override
-  State<MediaActionPlatter> createState() => _MediaActionPlatterState();
-}
-
-class _MediaActionPlatterState extends State<MediaActionPlatter> {
-  final GlobalKey _captionsPillKey = GlobalKey();
-  bool _captionsOverlayActive = false;
+  Widget _buildPillIcons({
+    required Color captionsColor,
+    required Color muteColor,
+  }) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      SizedBox(
+        width: 38,
+        height: 36,
+        child: Center(
+          child: GlassIcon.captions(size: 17, color: captionsColor),
+        ),
+      ),
+      SizedBox(
+        width: 38,
+        height: 36,
+        child: Center(
+          child: Icon(
+            muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+            size: 18,
+            color: muteColor,
+          ),
+        ),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
-    final colors = AdaptiveGlassColors.of(context);
-    final fg = widget.clear ? Colors.white : colors.labelPrimary;
+    final colors = GlassTheme.colorsOf(context);
+    final fg = clear ? Colors.white : colors.labelPrimary;
     final accent = colors.accent;
-    final captionsColor = widget.primaryTrackId != null ? accent : fg;
-    final hasSelectedClip = widget.selectedClipId != null &&
-        widget.clips.any((c) => c.id == widget.selectedClipId);
+    final captionsColor = primaryTrackId != null ? accent : fg;
+    final hasSelectedClip =
+        selectedClipId != null && clips.any((c) => c.id == selectedClipId);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -95,138 +110,98 @@ class _MediaActionPlatterState extends State<MediaActionPlatter> {
           contentBuilder: (_, close) => InheritedGlassSurfaceStyle(
             surfaceStyle: GlassSurfaceStyle.solid,
             child: ClipBookmarksPopoverContent(
-              currentSeconds: widget.currentSeconds,
-              pendingMarkStartSeconds: widget.pendingMarkStartSeconds,
-              clips: widget.clips,
-              selectedClipId: widget.selectedClipId,
+              currentSeconds: currentSeconds,
+              pendingMarkStartSeconds: pendingMarkStartSeconds,
+              clips: clips,
+              selectedClipId: selectedClipId,
               onMarkPoint: () {
                 close();
-                widget.onMarkPoint();
+                onMarkPoint();
               },
               onMarkRangeToggle: () {
                 close();
-                widget.onMarkRangeToggle();
+                onMarkRangeToggle();
               },
               onSelectClip: (c) {
                 close();
-                widget.onSelectClip(c);
+                onSelectClip(c);
               },
-              onToggleLoop: widget.onToggleLoopClip,
-              onDeleteClip: widget.onDeleteClip,
+              onToggleLoop: onToggleLoopClip,
+              onDeleteClip: onDeleteClip,
             ),
           ),
         ),
         const SizedBox(width: 6),
-        SizedBox(
-          key: _captionsPillKey,
-          height: 44,
-          child: Stack(
-            alignment: Alignment.center,
+        GlassMorphPillHost(
+          placeholderBuilder: (_) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: _buildPillIcons(captionsColor: captionsColor, muteColor: fg),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              if (!_captionsOverlayActive)
-                const Positioned.fill(
-                  child: GlassContainer(
-                    key: ValueKey('media-captions-pill-glass'),
-                    height: 44,
-                    shape: LiquidRoundedSuperellipse(borderRadius: 22),
-                    child: SizedBox.expand(),
+              GlassPopover(
+                inPlaceMorph: true,
+                popoverWidth: 256,
+                popoverBorderRadius: 30,
+                alignment: GlassMenuAlignment.bottomRight,
+                semanticLabel: 'Captions',
+                triggerBuilder: (_, toggle) => Semantics(
+                  button: true,
+                  label: 'Captions',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: toggle,
+                    child: SizedBox(
+                      width: 38,
+                      height: 36,
+                      child: Center(
+                        child: GlassIcon.captions(
+                          size: 17,
+                          color: captionsColor,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Opacity(
-                  opacity: _captionsOverlayActive ? 0.0 : 1.0,
-                  child: IgnorePointer(
-                    ignoring: _captionsOverlayActive,
-                    child: InheritedGlassSurfaceStyle(
-                      surfaceStyle: GlassSurfaceStyle.solid,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          GlassPopover(
-                            inPlaceMorph: true,
-                            morphSourceKey: _captionsPillKey,
-                            onOverlayActiveChanged: (active) {
-                              if (mounted) {
-                                setState(
-                                  () => _captionsOverlayActive = active,
-                                );
-                              }
-                            },
-                            morphPlaceholderBuilder: (_) =>
-                                _CaptionsPillIcons(
-                                  captionsColor: captionsColor,
-                                  muteColor: fg,
-                                  muted: widget.muted,
-                                ),
-                            popoverWidth: 256,
-                            popoverBorderRadius: 30,
-                            alignment: GlassMenuAlignment.bottomRight,
-                            semanticLabel: 'Captions',
-                            triggerBuilder: (_, toggle) => Semantics(
-                              button: true,
-                              label: 'Captions',
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: toggle,
-                                child: SizedBox(
-                                  width: 38,
-                                  height: 36,
-                                  child: Center(
-                                    child: GlassIcon.captions(
-                                      size: 17,
-                                      color: captionsColor,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            contentBuilder: (_, close) =>
-                                InheritedGlassSurfaceStyle(
-                                  surfaceStyle: GlassSurfaceStyle.solid,
-                                  child: DualCaptionsMenu(
-                                    tracks: widget.tracks,
-                                    primaryTrackId: widget.primaryTrackId,
-                                    secondaryTrackId: widget.secondaryTrackId,
-                                    onSelectPrimary: (id) {
-                                      widget.onSelectPrimaryTrack(id);
-                                      if (id == null) close();
-                                    },
-                                    onToggleSecondary:
-                                        widget.onToggleSecondaryTrack,
-                                    onMoreLanguages: () {
-                                      close();
-                                      widget.onMoreLanguages();
-                                    },
-                                    onImportSubtitles: () {
-                                      close();
-                                      widget.onImportSubtitles();
-                                    },
-                                  ),
-                                ),
-                          ),
-                          Semantics(
-                            button: true,
-                            label: widget.muted ? 'Unmute' : 'Mute',
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: widget.onToggleMute,
-                              child: SizedBox(
-                                width: 38,
-                                height: 36,
-                                child: Center(
-                                  child: Icon(
-                                    widget.muted
-                                        ? Icons.volume_off_rounded
-                                        : Icons.volume_up_rounded,
-                                    size: 18,
-                                    color: fg,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                contentBuilder: (_, close) => InheritedGlassSurfaceStyle(
+                  surfaceStyle: GlassSurfaceStyle.solid,
+                  child: DualCaptionsMenu(
+                    tracks: tracks,
+                    primaryTrackId: primaryTrackId,
+                    secondaryTrackId: secondaryTrackId,
+                    onSelectPrimary: (id) {
+                      onSelectPrimaryTrack(id);
+                      if (id == null) close();
+                    },
+                    onToggleSecondary: onToggleSecondaryTrack,
+                    onMoreLanguages: () {
+                      close();
+                      onMoreLanguages();
+                    },
+                    onImportSubtitles: () {
+                      close();
+                      onImportSubtitles();
+                    },
+                  ),
+                ),
+              ),
+              Semantics(
+                button: true,
+                label: muted ? 'Unmute' : 'Mute',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onToggleMute,
+                  child: SizedBox(
+                    width: 38,
+                    height: 36,
+                    child: Center(
+                      child: Icon(
+                        muted
+                            ? Icons.volume_off_rounded
+                            : Icons.volume_up_rounded,
+                        size: 18,
+                        color: fg,
                       ),
                     ),
                   ),
@@ -236,51 +211,6 @@ class _MediaActionPlatterState extends State<MediaActionPlatter> {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _CaptionsPillIcons extends StatelessWidget {
-  const _CaptionsPillIcons({
-    required this.captionsColor,
-    required this.muteColor,
-    required this.muted,
-  });
-
-  final Color captionsColor;
-  final Color muteColor;
-  final bool muted;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 38,
-            height: 36,
-            child: Center(
-              child: GlassIcon.captions(
-                size: 17,
-                color: captionsColor,
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 38,
-            height: 36,
-            child: Center(
-              child: Icon(
-                muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-                size: 18,
-                color: muteColor,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

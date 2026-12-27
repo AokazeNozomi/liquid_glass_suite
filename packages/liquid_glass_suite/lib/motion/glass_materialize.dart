@@ -118,8 +118,9 @@ class GlassMaterializeTransition extends StatelessWidget {
           switch (profile) {
             case GlassMaterializeProfile.entrance:
               glass = GlassMaterializeChoreography.entranceGlass.transform(t);
-              content =
-                  GlassMaterializeChoreography.entranceContent.transform(t);
+              content = GlassMaterializeChoreography.entranceContent.transform(
+                t,
+              );
             case GlassMaterializeProfile.exit:
               glass = GlassMaterializeChoreography.exitGlass.transform(t);
               content = GlassMaterializeChoreography.exitContent.transform(t);
