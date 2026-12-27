@@ -69,12 +69,22 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
   void didUpdateWidget(GlassSearchBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      oldWidget.controller?.removeListener(_onTextChanged);
+      final previousController = oldWidget.controller ?? _internalController;
+      previousController?.removeListener(_onTextChanged);
+      if (oldWidget.controller == null && widget.controller != null) {
+        _internalController?.dispose();
+        _internalController = null;
+      }
       _controller.addListener(_onTextChanged);
       _hasText = _controller.text.isNotEmpty;
     }
     if (oldWidget.focusNode != widget.focusNode) {
-      oldWidget.focusNode?.removeListener(_onFocusChanged);
+      final previousFocusNode = oldWidget.focusNode ?? _internalFocusNode;
+      previousFocusNode?.removeListener(_onFocusChanged);
+      if (oldWidget.focusNode == null && widget.focusNode != null) {
+        _internalFocusNode?.dispose();
+        _internalFocusNode = null;
+      }
       _focusNode.addListener(_onFocusChanged);
       _hasFocus = _focusNode.hasFocus;
     }
@@ -114,15 +124,16 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final colors = GlassTheme.colorsOf(context);
     final reduceMotion = GlassTheme.reduceMotionOf(context);
-    final fg = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B);
-    final secondary =
-        isDark ? const Color(0xFF9E9EA6) : const Color(0xFF6B6E75);
-    final showCancel = widget.cancelButtonAlwaysVisible ||
+    final fg = colors.labelPrimary;
+    final secondary = colors.labelSecondary;
+    final showCancel =
+        widget.cancelButtonAlwaysVisible ||
         (widget.showsCancelButton && _hasFocus);
 
-    final hasCancelAction = widget.onCancel != null ||
+    final hasCancelAction =
+        widget.onCancel != null ||
         widget.showsCancelButton ||
         widget.cancelButtonAlwaysVisible;
     Widget textField = CupertinoTextField.borderless(
@@ -134,15 +145,8 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
       onSubmitted: widget.onSubmitted,
       padding: EdgeInsets.zero,
       placeholder: widget.placeholder,
-      placeholderStyle: TextStyle(
-        fontSize: 15,
-        color: secondary,
-      ),
-      style: TextStyle(
-        fontSize: 15,
-        letterSpacing: -0.15,
-        color: fg,
-      ),
+      placeholderStyle: TextStyle(fontSize: 15, color: secondary),
+      style: TextStyle(fontSize: 15, letterSpacing: -0.15, color: fg),
       cursorColor: GlassTheme.of(context).accentColor,
     );
     if (hasCancelAction) {

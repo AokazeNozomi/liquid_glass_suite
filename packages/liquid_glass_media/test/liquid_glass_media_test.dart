@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_media/liquid_glass_media.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
@@ -12,62 +13,66 @@ Widget _wrap(Widget child, {bool dark = true}) => GlassTheme(
 );
 
 void main() {
-  test('MediaTimeFormat and LiquidGlassVideoScrubber format m:ss and h:mm:ss', () {
-    expect(MediaTimeFormat.format(-5), '0:00');
-    expect(MediaTimeFormat.format(double.nan), '0:00');
-    expect(MediaTimeFormat.format(0), '0:00');
-    expect(MediaTimeFormat.format(65), '1:05');
-    expect(MediaTimeFormat.format(612), '10:12');
-    expect(MediaTimeFormat.format(3600), '1:00:00');
-    expect(MediaTimeFormat.format(3912), '1:05:12');
-    expect(
-      MediaTimeFormat.formatDuration(
-        const Duration(hours: 2, minutes: 3, seconds: 4),
-      ),
-      '2:03:04',
-    );
-    expect(MediaTimeFormat.formatRange(42, 68), '0:42 – 1:08');
-    expect(MediaTimeFormat.formatRange(3665, null), '1:01:05');
-    expect(LiquidGlassVideoScrubber.formatTime(0), '0:00');
-    expect(LiquidGlassVideoScrubber.formatTime(65), '1:05');
-    expect(LiquidGlassVideoScrubber.formatTime(3912), '1:05:12');
-    const longClip = MediaClipBookmark(
-      id: 'long',
-      title: 'Finale',
-      startSeconds: 3605,
-      endSeconds: 3720,
-    );
-    expect(longClip.formattedRange(), '1:00:05 – 1:02:00');
-  });
+  test(
+    'MediaTimeFormat and LiquidGlassVideoScrubber format m:ss and h:mm:ss',
+    () {
+      expect(MediaTimeFormat.format(-5), '0:00');
+      expect(MediaTimeFormat.format(double.nan), '0:00');
+      expect(MediaTimeFormat.format(0), '0:00');
+      expect(MediaTimeFormat.format(65), '1:05');
+      expect(MediaTimeFormat.format(612), '10:12');
+      expect(MediaTimeFormat.format(3600), '1:00:00');
+      expect(MediaTimeFormat.format(3912), '1:05:12');
+      expect(
+        MediaTimeFormat.formatDuration(
+          const Duration(hours: 2, minutes: 3, seconds: 4),
+        ),
+        '2:03:04',
+      );
+      expect(MediaTimeFormat.formatRange(42, 68), '0:42 – 1:08');
+      expect(MediaTimeFormat.formatRange(3665, null), '1:01:05');
+      expect(LiquidGlassVideoScrubber.formatTime(0), '0:00');
+      expect(LiquidGlassVideoScrubber.formatTime(65), '1:05');
+      expect(LiquidGlassVideoScrubber.formatTime(3912), '1:05:12');
+      const longClip = MediaClipBookmark(
+        id: 'long',
+        title: 'Finale',
+        startSeconds: 3605,
+        endSeconds: 3720,
+      );
+      expect(longClip.formattedRange(), '1:00:05 – 1:02:00');
+    },
+  );
 
-  testWidgets('AudioStudioCrystalDock keeps play button horizontally centered', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _wrap(
-        Center(
-          child: SizedBox(
-            width: 480,
-            child: AudioStudioCrystalDock(
-              progress: 0.35,
-              durationSeconds: 180,
-              isPlaying: false,
-              onSeek: (_) {},
-              onTogglePlay: () {},
-              leadingWing: const SizedBox(width: 96, height: 32),
-              trailingWing: const SizedBox(width: 24, height: 32),
+  testWidgets(
+    'AudioStudioCrystalDock keeps play button horizontally centered',
+    (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          Center(
+            child: SizedBox(
+              width: 480,
+              child: AudioStudioCrystalDock(
+                progress: 0.35,
+                durationSeconds: 180,
+                isPlaying: false,
+                onSeek: (_) {},
+                onTogglePlay: () {},
+                leadingWing: const SizedBox(width: 96, height: 32),
+                trailingWing: const SizedBox(width: 24, height: 32),
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    final dockBox = tester.getRect(find.byType(AudioStudioCrystalDock));
-    final playIconCenter = tester.getCenter(
-      find.byIcon(Icons.play_arrow_rounded),
-    );
-    expect((playIconCenter.dx - dockBox.center.dx).abs(), lessThan(1.5));
-  });
+      final dockBox = tester.getRect(find.byType(AudioStudioCrystalDock));
+      final playIconCenter = tester.getCenter(
+        find.byIcon(Icons.play_arrow_rounded),
+      );
+      expect((playIconCenter.dx - dockBox.center.dx).abs(), lessThan(1.5));
+    },
+  );
 
   testWidgets('DualCaptionsMenu selects primary and secondary tracks', (
     tester,
@@ -269,6 +274,150 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Mute'));
       expect(muted, isTrue);
+    },
+  );
+
+  testWidgets('MediaTransportRow maps skipSeconds to matching CupertinoIcons', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        MediaTransportRow(
+          isPlaying: false,
+          skipSeconds: 30,
+          onTogglePlay: () {},
+          onSkipBackward: () {},
+          onSkipForward: () {},
+        ),
+      ),
+    );
+    expect(find.byIcon(CupertinoIcons.gobackward_30), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.goforward_30), findsOneWidget);
+  });
+
+  testWidgets(
+    'LiquidGlassVideoScrubber scopes hits, survives narrow widths, respects reduceTransparency, and keeps speed shifts continuous',
+    (tester) async {
+      var underlyingTaps = 0;
+      var latestProgress = 0.5;
+      await tester.pumpWidget(
+        _wrap(
+          Stack(
+            children: [
+              Positioned(
+                top: 20,
+                left: 20,
+                child: ElevatedButton(
+                  onPressed: () => underlyingTaps++,
+                  child: const Text('Underlying'),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 20,
+                child: StatefulBuilder(
+                  builder: (_, setState) => LiquidGlassVideoScrubber(
+                    progress: latestProgress,
+                    totalSeconds: 120,
+                    frameBuilder: (_, _) => const SizedBox.expand(),
+                    onChanged: (p) => setState(() => latestProgress = p),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Underlying'));
+      expect(underlyingTaps, 1);
+
+      // Drag upward across the 0.5x -> 1.0x speed thresholds without jumping
+      final barCenter = tester.getCenter(find.byType(LiquidGlassVideoScrubber));
+      final gesture = await tester.startGesture(barCenter);
+      await gesture.moveBy(const Offset(40, 0));
+      await tester.pump();
+      final atFullSpeed = latestProgress;
+      await gesture.moveBy(const Offset(0, -60));
+      await tester.pump();
+      final atHalfSpeed = latestProgress;
+      expect((atHalfSpeed - atFullSpeed).abs(), lessThan(0.05));
+      await gesture.moveBy(const Offset(0, -65));
+      await tester.pump();
+      final atFineSpeed = latestProgress;
+      expect((atFineSpeed - atHalfSpeed).abs(), lessThan(0.05));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      // Narrow width does not throw
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            width: 100,
+            child: LiquidGlassVideoScrubber(
+              progress: 0.4,
+              totalSeconds: 120,
+              frameBuilder: (_, _) => const SizedBox.expand(),
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      // reduceTransparency mounts zero LiquidGlass widgets
+      await tester.pumpWidget(
+        GlassTheme(
+          data: const GlassThemeData(reduceTransparency: true),
+          child: MaterialApp(
+            theme: ThemeData.dark(),
+            home: Scaffold(
+              body: LiquidGlassVideoScrubber(
+                progress: 0.4,
+                totalSeconds: 120,
+                frameBuilder: (_, _) => const SizedBox.expand(),
+                onChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(LiquidGlass), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'MediaSplitDeck renders clip tiles with GlassContainer inside GlassLayer',
+    (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          const MediaSplitDeck(
+            clips: [
+              MediaClipBookmark(
+                id: 'c1',
+                title: 'Glass Tile Clip',
+                startSeconds: 0,
+                endSeconds: 10,
+              ),
+            ],
+            cues: [],
+            currentSeconds: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      final tileGlass = find.ancestor(
+        of: find.text('Glass Tile Clip'),
+        matching: find.byType(GlassContainer),
+      );
+      expect(tileGlass, findsOneWidget);
+      expect(
+        find.ancestor(of: tileGlass, matching: find.byType(GlassLayer)),
+        findsOneWidget,
+      );
     },
   );
 }

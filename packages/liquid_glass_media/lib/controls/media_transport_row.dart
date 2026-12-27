@@ -1,4 +1,4 @@
-import 'package:adaptive_fold_kit/adaptive_fold_kit.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -31,9 +31,31 @@ class MediaTransportRow extends StatelessWidget {
   final double skipButtonSize;
   final int skipSeconds;
 
+  IconData get _skipBackwardIcon => switch (skipSeconds) {
+    10 => CupertinoIcons.gobackward_10,
+    15 => CupertinoIcons.gobackward_15,
+    30 => CupertinoIcons.gobackward_30,
+    45 => CupertinoIcons.gobackward_45,
+    60 => CupertinoIcons.gobackward_60,
+    75 => CupertinoIcons.gobackward_75,
+    90 => CupertinoIcons.gobackward_90,
+    _ => CupertinoIcons.gobackward,
+  };
+
+  IconData get _skipForwardIcon => switch (skipSeconds) {
+    10 => CupertinoIcons.goforward_10,
+    15 => CupertinoIcons.goforward_15,
+    30 => CupertinoIcons.goforward_30,
+    45 => CupertinoIcons.goforward_45,
+    60 => CupertinoIcons.goforward_60,
+    75 => CupertinoIcons.goforward_75,
+    90 => CupertinoIcons.goforward_90,
+    _ => CupertinoIcons.goforward,
+  };
+
   @override
   Widget build(BuildContext context) {
-    final labelPrimary = AdaptiveGlassColors.of(context).labelPrimary;
+    final labelPrimary = GlassTheme.colorsOf(context).labelPrimary;
     final skipIconSize = skipButtonSize <= 36 ? 19.0 : 20.0;
     final playIconSize = playButtonSize <= 44 ? 24.0 : 26.0;
 
@@ -54,7 +76,7 @@ class MediaTransportRow extends StatelessWidget {
                   semanticLabel: 'Back ${skipSeconds}s',
                   surfaceStyle: GlassSurfaceStyle.solid,
                   icon: Icon(
-                    Icons.replay_10_rounded,
+                    _skipBackwardIcon,
                     size: skipIconSize,
                     color: labelPrimary,
                   ),
@@ -66,9 +88,7 @@ class MediaTransportRow extends StatelessWidget {
                   semanticLabel: isPlaying ? 'Pause' : 'Play',
                   surfaceStyle: GlassSurfaceStyle.solid,
                   icon: Icon(
-                    isPlaying
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
+                    isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
                     size: playIconSize,
                     color: labelPrimary,
                   ),
@@ -80,7 +100,7 @@ class MediaTransportRow extends StatelessWidget {
                   semanticLabel: 'Forward ${skipSeconds}s',
                   surfaceStyle: GlassSurfaceStyle.solid,
                   icon: Icon(
-                    Icons.forward_10_rounded,
+                    _skipForwardIcon,
                     size: skipIconSize,
                     color: labelPrimary,
                   ),
@@ -113,7 +133,7 @@ class MediaDockWingPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AdaptiveGlassColors.of(context);
+    final colors = GlassTheme.colorsOf(context);
     return Semantics(
       button: true,
       label: label,

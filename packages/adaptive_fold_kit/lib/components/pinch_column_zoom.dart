@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
+import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Composable pinch gesture wrapper (touchscreen two-finger pinch + macOS /
@@ -49,7 +49,11 @@ class _GlassPinchColumnZoomState extends State<GlassPinchColumnZoom> {
   double _pinchBaseScale = 1.0;
   int _pinchStartCols = 4;
 
-  void _handleScale(double scale, int clampedCols, ValueChanged<int> onChanged) {
+  void _handleScale(
+    double scale,
+    int clampedCols,
+    ValueChanged<int> onChanged,
+  ) {
     final ratio = scale / _pinchBaseScale;
     var next = _pinchStartCols;
     if (ratio >= widget.expandThreshold) {
@@ -66,7 +70,7 @@ class _GlassPinchColumnZoomState extends State<GlassPinchColumnZoom> {
     if (next != clampedCols) {
       _pinchStartCols = next;
       _pinchBaseScale = scale;
-      HapticFeedback.selectionClick();
+      GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.selection);
       onChanged(next);
     }
   }

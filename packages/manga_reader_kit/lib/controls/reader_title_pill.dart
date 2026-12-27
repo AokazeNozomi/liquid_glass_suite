@@ -34,7 +34,7 @@ class ReaderTitlePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AdaptiveGlassColors.of(context);
+    final colors = GlassTheme.colorsOf(context);
     final labelPrimary = colors.labelPrimary;
     final labelSecondary = colors.labelSecondary;
     final labelTertiary = colors.labelTertiary;

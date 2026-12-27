@@ -2,7 +2,6 @@ import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/glass_icons.dart';
-import '../theme/adaptive_glass_colors.dart';
 
 /// Non-blocking floating Liquid Glass progress capsule anchored cleanly above
 /// the bottom chrome while running background work.
@@ -23,7 +22,7 @@ class GlassFloatingProgressPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!visible) return const SizedBox.shrink();
-    final colors = AdaptiveGlassColors.of(context);
+    final colors = GlassTheme.colorsOf(context);
     final pct = (progress.clamp(0.0, 1.0) * 100).round();
 
     return ConstrainedBox(
@@ -42,7 +41,7 @@ class GlassFloatingProgressPill extends StatelessWidget {
                   width: 18,
                   height: 18,
                   child: CircularProgressIndicator(
-                    value: progress > 0 && progress < 1 ? progress : null,
+                    value: progress > 0 ? progress.clamp(0.0, 1.0) : null,
                     strokeWidth: 2.2,
                     color: colors.accent,
                   ),

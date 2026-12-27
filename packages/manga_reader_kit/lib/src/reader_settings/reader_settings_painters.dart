@@ -8,33 +8,37 @@ class DiagonalFilterLozengePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final (Color primary, Color secondary, double topX, double botX) =
-        switch (filter) {
-          ReaderPageFilter.off => (
-            const Color(0xFFC2C7D0),
-            const Color(0xFF666E7B),
-            0.58,
-            0.38,
-          ),
-          ReaderPageFilter.highContrast => (
-            const Color(0xFFFFFFFF),
-            const Color(0xFF060608),
-            0.78,
-            0.62,
-          ),
-          ReaderPageFilter.sepia => (
-            const Color(0xFFEAD2AA),
-            const Color(0xFF6A4B2B),
-            0.58,
-            0.38,
-          ),
-          ReaderPageFilter.invert => (
-            const Color(0xFF060608),
-            const Color(0xFFF5F5F7),
-            0.78,
-            0.62,
-          ),
-        };
+    final (
+      Color primary,
+      Color secondary,
+      double topX,
+      double botX,
+    ) = switch (filter) {
+      ReaderPageFilter.off => (
+        const Color(0xFFC2C7D0),
+        const Color(0xFF666E7B),
+        0.58,
+        0.38,
+      ),
+      ReaderPageFilter.highContrast => (
+        const Color(0xFFFFFFFF),
+        const Color(0xFF060608),
+        0.78,
+        0.62,
+      ),
+      ReaderPageFilter.sepia => (
+        const Color(0xFFEAD2AA),
+        const Color(0xFF6A4B2B),
+        0.58,
+        0.38,
+      ),
+      ReaderPageFilter.invert => (
+        const Color(0xFF060608),
+        const Color(0xFFF5F5F7),
+        0.78,
+        0.62,
+      ),
+    };
 
     final highAlpha =
         filter == ReaderPageFilter.highContrast ||
@@ -142,10 +146,7 @@ class SfDirectionIconPainter extends CustomPainter {
 }
 
 class SfPageLayoutIconPainter extends CustomPainter {
-  const SfPageLayoutIconPainter({
-    required this.isDouble,
-    required this.color,
-  });
+  const SfPageLayoutIconPainter({required this.isDouble, required this.color});
 
   final bool isDouble;
   final Color color;
@@ -262,10 +263,7 @@ class SfPageTurnIconPainter extends CustomPainter {
 }
 
 class PillarboxVisualAidPainter extends CustomPainter {
-  const PillarboxVisualAidPainter({
-    required this.level,
-    required this.color,
-  });
+  const PillarboxVisualAidPainter({required this.level, required this.color});
 
   final int level;
   final Color color;
@@ -455,8 +453,16 @@ class ReaderTabIconPainter extends CustomPainter {
         const Radius.circular(3.5),
       );
       canvas.drawRRect(frame, p);
-      canvas.drawLine(Offset(w * 0.38, h * 0.18), Offset(w * 0.38, h * 0.82), p);
-      canvas.drawLine(Offset(w * 0.62, h * 0.18), Offset(w * 0.62, h * 0.82), p);
+      canvas.drawLine(
+        Offset(w * 0.38, h * 0.18),
+        Offset(w * 0.38, h * 0.82),
+        p,
+      );
+      canvas.drawLine(
+        Offset(w * 0.62, h * 0.18),
+        Offset(w * 0.62, h * 0.82),
+        p,
+      );
     }
   }
 

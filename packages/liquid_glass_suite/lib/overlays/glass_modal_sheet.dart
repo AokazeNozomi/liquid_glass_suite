@@ -36,24 +36,22 @@ class GlassModalSheet extends StatefulWidget {
   const GlassModalSheet({
     super.key,
     required this.child,
-    this.detents = const {GlassSheetDetent.fitted},
+    this.detent = GlassSheetDetent.fitted,
     this.mode = GlassSheetMode.dismissible,
     this.isDismissible = true,
     this.showDragIndicator = true,
-    this.topBorderRadius = 38,
-    this.bottomBorderRadius = 38,
+    this.borderRadius = 38,
     this.horizontalMargin = 12,
     this.bottomMargin = 12,
     this.onRequestDismiss,
   });
 
   final Widget child;
-  final Set<GlassSheetDetent> detents;
+  final GlassSheetDetent detent;
   final GlassSheetMode mode;
   final bool isDismissible;
   final bool showDragIndicator;
-  final double topBorderRadius;
-  final double bottomBorderRadius;
+  final double borderRadius;
   final double horizontalMargin;
   final double bottomMargin;
   final VoidCallback? onRequestDismiss;
@@ -62,36 +60,35 @@ class GlassModalSheet extends StatefulWidget {
   static Future<T?> show<T>({
     required BuildContext context,
     required WidgetBuilder builder,
-    Set<GlassSheetDetent> detents = const {GlassSheetDetent.fitted},
+    GlassSheetDetent detent = GlassSheetDetent.fitted,
     GlassSheetMode mode = GlassSheetMode.dismissible,
     bool isDismissible = true,
     bool showDragIndicator = true,
-    double topBorderRadius = 38,
-    double bottomBorderRadius = 38,
+    double borderRadius = 38,
     double horizontalMargin = 12,
     double bottomMargin = 12,
     Color? barrierColor,
     bool useRootNavigator = true,
   }) {
+    final capturedTheme = GlassTheme.capture(context);
     final canDismiss = isDismissible && mode == GlassSheetMode.dismissible;
-    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
-    final glassTheme = GlassTheme.maybeOf(context);
-    final effectiveBarrier = barrierColor ??
+    final isDark = capturedTheme.brightness == Brightness.dark;
+    final effectiveBarrier =
+        barrierColor ??
         (isDark ? const Color(0x6B000000) : const Color(0x3D000000));
 
     return Navigator.of(context, rootNavigator: useRootNavigator).push<T>(
       _GlassModalSheetRoute<T>(
         builder: builder,
-        detents: detents,
+        detent: detent,
         mode: mode,
         isDismissible: canDismiss,
         showDragIndicator: showDragIndicator,
-        topBorderRadius: topBorderRadius,
-        bottomBorderRadius: bottomBorderRadius,
+        borderRadius: borderRadius,
         horizontalMargin: horizontalMargin,
         bottomMargin: bottomMargin,
         barrierColor: effectiveBarrier,
-        glassTheme: glassTheme,
+        capturedTheme: capturedTheme,
       ),
     );
   }
@@ -166,7 +163,6 @@ class _GlassModalSheetState extends State<GlassModalSheet>
       profile: theme.profile,
       role: GlassSurfaceRole.sheet,
       tintAmount: theme.tintAmount,
-      reduceTransparency: reduceTransparency,
       highContrast: highContrast,
     );
 
@@ -175,30 +171,30 @@ class _GlassModalSheetState extends State<GlassModalSheet>
       180.0,
       media.size.height - media.padding.top - widget.bottomMargin - 20,
     );
-    final primaryDetent = widget.detents.contains(GlassSheetDetent.fitted)
-        ? GlassSheetDetent.fitted
-        : widget.detents.contains(GlassSheetDetent.large)
-            ? GlassSheetDetent.large
-            : GlassSheetDetent.medium;
-
-    final double? fixedHeight = switch (primaryDetent) {
+    final double? fixedHeight = switch (widget.detent) {
       GlassSheetDetent.fitted => null,
-      GlassSheetDetent.medium =>
-        math.min(maxAllowedHeight, media.size.height * 0.52),
-      GlassSheetDetent.large =>
-        math.min(maxAllowedHeight, media.size.height * 0.92),
+      GlassSheetDetent.medium => math.min(
+        maxAllowedHeight,
+        media.size.height * 0.52,
+      ),
+      GlassSheetDetent.large => math.min(
+        maxAllowedHeight,
+        media.size.height * 0.92,
+      ),
     };
 
-    final radius = math.min(widget.topBorderRadius, widget.bottomBorderRadius);
-    final sheetShape = LiquidRoundedSuperellipse(borderRadius: radius);
+    final sheetShape = LiquidRoundedSuperellipse(
+      borderRadius: widget.borderRadius,
+    );
 
     final Widget content = InheritedGlassSurfaceStyle(
       surfaceStyle: GlassSurfaceStyle.solid,
       child: DefaultTextStyle(
         style: baseTextStyle,
         child: Column(
-          mainAxisSize:
-              fixedHeight == null ? MainAxisSize.min : MainAxisSize.max,
+          mainAxisSize: fixedHeight == null
+              ? MainAxisSize.min
+              : MainAxisSize.max,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (widget.showDragIndicator)
@@ -299,29 +295,27 @@ class _GlassModalSheetState extends State<GlassModalSheet>
 class _GlassModalSheetRoute<T> extends PopupRoute<T> {
   _GlassModalSheetRoute({
     required this.builder,
-    required this.detents,
+    required this.detent,
     required this.mode,
     required this.isDismissible,
     required this.showDragIndicator,
-    required this.topBorderRadius,
-    required this.bottomBorderRadius,
+    required this.borderRadius,
     required this.horizontalMargin,
     required this.bottomMargin,
     required this._barrierColor,
-    required this.glassTheme,
+    required this.capturedTheme,
   });
 
   final WidgetBuilder builder;
-  final Set<GlassSheetDetent> detents;
+  final GlassSheetDetent detent;
   final GlassSheetMode mode;
   final bool isDismissible;
   final bool showDragIndicator;
-  final double topBorderRadius;
-  final double bottomBorderRadius;
+  final double borderRadius;
   final double horizontalMargin;
   final double bottomMargin;
   final Color _barrierColor;
-  final GlassThemeData? glassTheme;
+  final GlassCapturedTheme capturedTheme;
 
   @override
   Color? get barrierColor => _barrierColor;
@@ -346,8 +340,10 @@ class _GlassModalSheetRoute<T> extends PopupRoute<T> {
   ) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     final viewInsetBottom = MediaQuery.viewInsetsOf(context).bottom;
-    final bottomPad =
-        math.max(bottomMargin, safeBottom > 0 ? safeBottom : bottomMargin);
+    final bottomPad = math.max(
+      bottomMargin,
+      safeBottom > 0 ? safeBottom : bottomMargin,
+    );
 
     final page = CallbackShortcuts(
       bindings: isDismissible
@@ -368,12 +364,11 @@ class _GlassModalSheetRoute<T> extends PopupRoute<T> {
               viewInsetBottom > 0 ? bottomMargin : bottomPad,
             ),
             child: GlassModalSheet(
-              detents: detents,
+              detent: detent,
               mode: mode,
               isDismissible: isDismissible,
               showDragIndicator: showDragIndicator,
-              topBorderRadius: topBorderRadius,
-              bottomBorderRadius: bottomBorderRadius,
+              borderRadius: borderRadius,
               horizontalMargin: horizontalMargin,
               bottomMargin: bottomMargin,
               onRequestDismiss: () => Navigator.of(context).maybePop(),
@@ -383,7 +378,7 @@ class _GlassModalSheetRoute<T> extends PopupRoute<T> {
         ),
       ),
     );
-    return glassTheme != null ? GlassTheme(data: glassTheme!, child: page) : page;
+    return capturedTheme.wrap(page);
   }
 
   @override
@@ -393,16 +388,10 @@ class _GlassModalSheetRoute<T> extends PopupRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
-    final reduceMotion =
-        glassTheme?.reduceMotion ?? GlassTheme.reduceMotionOf(context);
+    final curved = GlassDirectedCurveAnimation(parent: animation);
+    final reduceMotion = capturedTheme.glassTheme.reduceMotion ?? false;
     final reduceTransparency =
-        glassTheme?.reduceTransparency ??
-        GlassTheme.reduceTransparencyOf(context);
+        capturedTheme.glassTheme.reduceTransparency ?? false;
     final vis = curved.value.clamp(0.0, 1.0);
     if (reduceMotion) {
       return reduceTransparency

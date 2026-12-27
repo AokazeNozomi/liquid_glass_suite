@@ -1,3 +1,4 @@
+import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Seamless Apple dark obsidian backdrop with subtle vertical depth and zero seams.
@@ -12,11 +13,7 @@ class StudioGraphiteBackdrop extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF0E1015),
-              Color(0xFF07080B),
-              Color(0xFF030305),
-            ],
+            colors: [Color(0xFF0E1015), Color(0xFF07080B), Color(0xFF030305)],
             stops: [0.0, 0.55, 1.0],
           ),
         ),
@@ -38,11 +35,7 @@ class StudioAlabasterBackdrop extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFF8F9FC),
-              Color(0xFFF0F2F7),
-              Color(0xFFE8ECF4),
-            ],
+            colors: [Color(0xFFF8F9FC), Color(0xFFF0F2F7), Color(0xFFE8ECF4)],
             stops: [0.0, 0.55, 1.0],
           ),
         ),
@@ -52,13 +45,13 @@ class StudioAlabasterBackdrop extends StatelessWidget {
   }
 }
 
-/// Brightness-adaptive backdrop matching [Theme.of(context).brightness].
+/// Brightness-adaptive backdrop matching [GlassTheme.brightnessOf].
 class StudioAdaptiveBackdrop extends StatelessWidget {
   const StudioAdaptiveBackdrop({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     return isDark
         ? const StudioGraphiteBackdrop()
         : const StudioAlabasterBackdrop();

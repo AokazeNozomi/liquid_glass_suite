@@ -62,14 +62,9 @@ class _TabletopReaderDeckState extends State<TabletopReaderDeck> {
     GlassSegment(label: 'Pages'),
   ];
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
+    final labelPrimary = GlassTheme.colorsOf(context).labelPrimary;
     final activeTab = _activeTab;
 
     return Padding(
@@ -99,7 +94,7 @@ class _TabletopReaderDeckState extends State<TabletopReaderDeck> {
                     size: 16,
                     filled: widget.isCurrentPageBookmarked,
                     color: widget.isCurrentPageBookmarked
-                        ? _accent
+                        ? GlassTheme.colorsOf(context).accent
                         : labelPrimary,
                   ),
                   onPressed: widget.onToggleBookmarkCurrentPage,
@@ -151,24 +146,13 @@ class _ChaptersTab extends StatelessWidget {
   final int currentPage;
   final ValueChanged<int> onJumpToPage;
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
-    final labelTertiary = isDark
-        ? const Color(0xFF636366)
-        : const Color(0xFF8E8E93);
-    final cardFill = isDark ? const Color(0xFF16181F) : const Color(0xFFFFFFFF);
-    final cardBorder = isDark
-        ? const Color(0x1EFFFFFF)
-        : const Color(0x14000000);
+    final colors = GlassTheme.colorsOf(context);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final labelPrimary = colors.labelPrimary;
+    final labelSecondary = colors.labelSecondary;
+    final accent = colors.accent;
 
     if (chapters.isEmpty) {
       return Center(
@@ -178,85 +162,104 @@ class _ChaptersTab extends StatelessWidget {
         ),
       );
     }
-    return ListView.separated(
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.zero,
-      itemCount: chapters.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 6),
-      itemBuilder: (_, index) {
-        final ch = chapters[index];
-        final isCurrent =
-            currentPage >= ch.startPageIndex &&
-            currentPage < ch.startPageIndex + ch.pageCount;
-        return Semantics(
-          button: true,
-          selected: isCurrent,
-          label: '${ch.title}, ${ch.pageCount} pages',
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onJumpToPage(ch.startPageIndex),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              decoration: BoxDecoration(
-                color: isCurrent ? _accent.withValues(alpha: 0.2) : cardFill,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isCurrent
-                      ? _accent.withValues(alpha: 0.55)
-                      : cardBorder,
-                  width: 0.75,
+    return GlassLayer(
+      child: ListView.separated(
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.zero,
+        itemCount: chapters.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 6),
+        itemBuilder: (_, index) {
+          final ch = chapters[index];
+          final isCurrent =
+              currentPage >= ch.startPageIndex &&
+              currentPage < ch.startPageIndex + ch.pageCount;
+          return Semantics(
+            button: true,
+            selected: isCurrent,
+            label: '${ch.title}, ${ch.pageCount} pages',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onJumpToPage(ch.startPageIndex),
+              child: GlassContainer(
+                shape: const LiquidRoundedSuperellipse(borderRadius: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
                 ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          ch.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                tintColor: isCurrent
+                    ? accent.withValues(alpha: isDark ? 0.36 : 0.24)
+                    : null,
+                child: InheritedGlassSurfaceStyle(
+                  surfaceStyle: GlassSurfaceStyle.solid,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              ch.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: isCurrent
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: ch.isRead && !isCurrent
+                                    ? labelSecondary
+                                    : labelPrimary,
+                              ),
+                            ),
+                            if (ch.subtitle != null) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                ch.subtitle!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: labelSecondary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isCurrent
+                              ? (isDark
+                                    ? const Color(0x38FFFFFF)
+                                    : accent.withValues(alpha: 0.16))
+                              : colors.trackFill,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${ch.pageCount}p',
                           style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: isCurrent
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: ch.isRead && !isCurrent
-                                ? labelSecondary
-                                : labelPrimary,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: isCurrent
+                                ? (isDark ? labelPrimary : accent)
+                                : labelSecondary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
-                        if (ch.subtitle != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            ch.subtitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: labelTertiary,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '${ch.pageCount}p',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: isCurrent ? _accent : labelTertiary,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
@@ -274,21 +277,13 @@ class _BookmarksTab extends StatelessWidget {
   final Widget Function(BuildContext context, int pageIndex) pageThumbBuilder;
   final ValueChanged<int> onJumpToPage;
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
-    final cardFill = isDark ? const Color(0xFF16181F) : const Color(0xFFFFFFFF);
-    final cardBorder = isDark
-        ? const Color(0x1EFFFFFF)
-        : const Color(0x14000000);
+    final colors = GlassTheme.colorsOf(context);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final labelPrimary = colors.labelPrimary;
+    final labelSecondary = colors.labelSecondary;
+    final accent = colors.accent;
 
     if (bookmarks.isEmpty) {
       return Center(
@@ -298,88 +293,107 @@ class _BookmarksTab extends StatelessWidget {
         ),
       );
     }
-    return ListView.separated(
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.zero,
-      itemCount: bookmarks.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (_, index) {
-        final bm = bookmarks[index];
-        final isCurrent = bm.pageIndex == currentPage;
-        return Semantics(
-          button: true,
-          selected: isCurrent,
-          label: '${bm.title}, page ${bm.pageIndex + 1}',
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onJumpToPage(bm.pageIndex),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: isCurrent ? _accent.withValues(alpha: 0.2) : cardFill,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isCurrent
-                      ? _accent.withValues(alpha: 0.55)
-                      : cardBorder,
-                  width: 0.75,
+    return GlassLayer(
+      child: ListView.separated(
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.zero,
+        itemCount: bookmarks.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        itemBuilder: (_, index) {
+          final bm = bookmarks[index];
+          final isCurrent = bm.pageIndex == currentPage;
+          return Semantics(
+            button: true,
+            selected: isCurrent,
+            label: '${bm.title}, page ${bm.pageIndex + 1}',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onJumpToPage(bm.pageIndex),
+              child: GlassContainer(
+                shape: const LiquidRoundedSuperellipse(borderRadius: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
                 ),
-              ),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: SizedBox(
-                      width: 34,
-                      height: 48,
-                      child: pageThumbBuilder(context, bm.pageIndex),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          bm.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                tintColor: isCurrent
+                    ? accent.withValues(alpha: isDark ? 0.36 : 0.24)
+                    : null,
+                child: InheritedGlassSurfaceStyle(
+                  surfaceStyle: GlassSurfaceStyle.solid,
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: SizedBox(
+                          width: 34,
+                          height: 48,
+                          child: pageThumbBuilder(context, bm.pageIndex),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              bm.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                                color: labelPrimary,
+                              ),
+                            ),
+                            if (bm.note != null) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                bm.note!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: labelSecondary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isCurrent
+                              ? (isDark
+                                    ? const Color(0x38FFFFFF)
+                                    : accent.withValues(alpha: 0.16))
+                              : colors.trackFill,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'Page ${bm.pageIndex + 1}',
                           style: TextStyle(
-                            fontSize: 14.5,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: labelPrimary,
+                            color: isCurrent
+                                ? (isDark ? labelPrimary : accent)
+                                : labelSecondary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
-                        if (bm.note != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            bm.note!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: labelSecondary,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    'Page ${bm.pageIndex + 1}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: _accent,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
@@ -401,14 +415,11 @@ class _PagesGridTab extends StatelessWidget {
   final Widget Function(BuildContext context, int pageIndex) pageThumbBuilder;
   final ValueChanged<int> onJumpToPage;
 
-  static const Color _accent = Color(0xFF0A84FF);
-
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBorder = isDark
-        ? const Color(0x1EFFFFFF)
-        : const Color(0x14000000);
+    final colors = GlassTheme.colorsOf(context);
+    final cardBorder = colors.cardBorder;
+    final accent = colors.accent;
     final cols = pageGridColumns.clamp(4, 8);
 
     return GlassPinchColumnZoom(
@@ -440,7 +451,7 @@ class _PagesGridTab extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isCurrent ? _accent : cardBorder,
+                    color: isCurrent ? accent : cardBorder,
                     width: isCurrent ? 2.0 : 0.6,
                   ),
                 ),
@@ -459,7 +470,7 @@ class _PagesGridTab extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: isCurrent
-                              ? _accent
+                              ? accent
                               : Colors.black.withValues(alpha: 0.62),
                           borderRadius: BorderRadius.circular(5),
                         ),

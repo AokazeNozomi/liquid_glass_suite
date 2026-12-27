@@ -4,7 +4,7 @@ import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../controls/media_transport_row.dart';
-import '../utils/media_time_format.dart';
+import '../models/media_time_format.dart';
 
 /// Approved 1B Studio Bottom Crystal Dock for audio playback built on
 /// `liquid_glass_suite`:
@@ -44,10 +44,12 @@ class AudioStudioCrystalDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelSecondary = isDark
-        ? const Color(0xFF9898A0)
-        : const Color(0xFF6E6E73);
+    final colors = GlassTheme.colorsOf(context);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final labelSecondary = colors.labelSecondary;
+    final timeShadows = isDark
+        ? const [Shadow(color: Color(0x66000000), blurRadius: 6)]
+        : null;
     final p = progress.clamp(0.0, 1.0);
     final elapsed = (durationSeconds * p).round();
     final remaining = math.max(0, durationSeconds - elapsed);
@@ -75,18 +77,20 @@ class AudioStudioCrystalDock extends StatelessWidget {
                 Text(
                   MediaTimeFormat.format(elapsed),
                   style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                     color: labelSecondary,
+                    shadows: timeShadows,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
                 Text(
                   '-${MediaTimeFormat.format(remaining)}',
                   style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                     color: labelSecondary,
+                    shadows: timeShadows,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -127,22 +131,46 @@ class _WaveformScrubberBar extends StatelessWidget {
   final List<double>? heights;
 
   static const _defaultBars = <double>[
-    0.26, 0.42, 0.68, 0.52, 0.84, 0.94, 0.62, 0.46, 0.78, 0.88,
-    0.58, 0.36, 0.72, 0.96, 0.82, 0.48, 0.66, 0.90, 0.54, 0.40,
-    0.74, 0.86, 0.64, 0.50, 0.80, 0.92, 0.60, 0.44, 0.70, 0.56,
-    0.34, 0.48,
+    0.26,
+    0.42,
+    0.68,
+    0.52,
+    0.84,
+    0.94,
+    0.62,
+    0.46,
+    0.78,
+    0.88,
+    0.58,
+    0.36,
+    0.72,
+    0.96,
+    0.82,
+    0.48,
+    0.66,
+    0.90,
+    0.54,
+    0.40,
+    0.74,
+    0.86,
+    0.64,
+    0.50,
+    0.80,
+    0.92,
+    0.60,
+    0.44,
+    0.70,
+    0.56,
+    0.34,
+    0.48,
   ];
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final labelPrimary = isDark
-        ? const Color(0xFFF5F5F7)
-        : const Color(0xFF1C1C1E);
-    final labelTertiary = isDark
-        ? const Color(0xFF636366)
-        : const Color(0xFF8E8E93);
-    const accent = Color(0xFF0A84FF);
+    final colors = GlassTheme.colorsOf(context);
+    final labelPrimary = colors.labelPrimary;
+    final labelTertiary = colors.labelTertiary;
+    final accent = colors.accent;
     final bars = heights != null && heights!.isNotEmpty
         ? heights!
         : _defaultBars;
@@ -179,7 +207,7 @@ class _WaveformScrubberBar extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: accent.withValues(alpha: 0.22),
                         borderRadius: BorderRadius.circular(6),
-                        border: const Border.symmetric(
+                        border: Border.symmetric(
                           vertical: BorderSide(color: accent, width: 1.6),
                         ),
                       ),

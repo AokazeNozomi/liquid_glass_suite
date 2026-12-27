@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
+import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Positioned leaf descriptor computed by [solveBookLeafWing].
@@ -294,7 +294,7 @@ mixin BookLeafScrubMixin<T extends StatefulWidget>
   void _activateFineScrub() {
     if (!pointerActive || fineMode || !mounted) return;
     _cancelDwellTimers();
-    HapticFeedback.mediumImpact();
+    GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.impactMedium);
     final clamped = _lastPointerCoord
         .clamp(
           macroEdgePad,
@@ -347,6 +347,18 @@ mixin BookLeafScrubMixin<T extends StatefulWidget>
             scale;
       }
       if (speed == 0.0) return;
+      final maxIdx = (scrubItemCount - 1).toDouble();
+      final currentRawIdx =
+          _fineAnchorIndex +
+          ((scrubReversed
+                  ? -(_lastPointerCoord - _fineAnchorCoord)
+                  : (_lastPointerCoord - _fineAnchorCoord)) /
+              fineStepExtent);
+      if ((currentRawIdx <= 0.0 && (scrubReversed ? speed < 0 : speed > 0)) ||
+          (currentRawIdx >= maxIdx &&
+              (scrubReversed ? speed > 0 : speed < 0))) {
+        return;
+      }
       _fineAnchorCoord += speed;
       _updateFineFromCoord(coord);
     });
@@ -358,10 +370,7 @@ mixin BookLeafScrubMixin<T extends StatefulWidget>
 
   void _updateMacroFromCoord(double localCoord) {
     if (scrubItemCount <= 1 || lastTrackExtent <= 0) return;
-    final usable = (lastTrackExtent - macroEdgePad * 2).clamp(
-      1.0,
-      lastTrackExtent,
-    );
+    final usable = math.max(1.0, lastTrackExtent - macroEdgePad * 2);
     final raw = ((localCoord - macroEdgePad) / usable).clamp(0.0, 1.0);
     final directed = scrubReversed ? (1.0 - raw) : raw;
     final maxIdx = (scrubItemCount - 1).toDouble();
@@ -369,7 +378,7 @@ mixin BookLeafScrubMixin<T extends StatefulWidget>
     final nextIdx = fracIdx.round().clamp(0, scrubItemCount - 1);
     setState(() => continuousIndex = fracIdx);
     if (nextIdx != scrubActiveIndex) {
-      HapticFeedback.selectionClick();
+      GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.selection);
       _triggerSnapPop();
       onScrubIndexChanged(nextIdx);
     }
@@ -394,7 +403,7 @@ mixin BookLeafScrubMixin<T extends StatefulWidget>
       continuousIndex = rawIdx;
     });
     if (nextIdx != scrubActiveIndex) {
-      HapticFeedback.selectionClick();
+      GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.selection);
       onScrubIndexChanged(nextIdx);
     }
   }

@@ -22,15 +22,34 @@ The stage footer reports the active state truthfully from `GlassRuntime.precache
 
 ## Add a case
 
-Add a top-level annotated builder to the relevant domain file. Use a stable path, component type and case name. Keep sample inputs local and deterministic, and use private `StatefulWidget`s instead of `StatefulBuilder` closures for interactive state so addon changes do not reset state. Wrap full-screen chrome/sheets in `CatalogFullBleed` to opt out of the stage's `800pt` max width. Regenerate and commit the directory file.
+Add a top-level annotated builder to the relevant domain file. Use a stable path, component type and case name. Keep sample inputs local and deterministic, and use private `StatefulWidget`s instead of `StatefulBuilder` closures for interactive state so addon changes do not reset state. Wrap full-screen chrome/sheets in `CatalogFullBleed` to opt out of the stage's `800pt` max width. Regenerate and commit `lib/main.directories.g.dart`.
 
-Cloud takes light and dark snapshots of included cases. Mark gesture-only cases, transient presentations and tuning playgrounds with `cloudExclude: true`. The GitHub workflow generates metadata even when the committed catalog is current. It uploads main and same-repository PR heads using the repository secret. Fork and Dependabot PRs run without the key.
+## Visual testing (100% local)
 
-## M1 baseline
+Widgetbook Cloud has been replaced with two complementary local workflows (zero snapshot quotas):
 
-The initial catalog covers 63 exported widget types across 67 cases. Of those, 55 cases are eligible for the two Cloud configurations. The generated directory is the inventory. Renderer dependency exports and nonvisual models are outside this count.
+1. **Deterministic CI golden tests** (`test/golden_test.dart` using `test/golden_comparator.dart`):
+   - Captures Light and Dark PNG baselines for every route not listed in `excludedSnapshotPaths` (`lib/snapshot_manifest.dart`).
+   - Run locally and in GitHub Actions via `flutter test`.
+   - Refresh baselines after intentional visual changes with `flutter test --update-goldens test/golden_test.dart`.
+   - On CI failure, download diff PNGs from the `golden-failures` Actions artifact.
+2. **Local native GPU visual diff runner** (`tools/visual_review.dart`):
+   - Captures real **Native · Flutter GPU / Impeller** renders (via `integration_test/capture_snapshots_test.dart` and `test_driver/snapshot_driver.dart`) on macOS or an iOS Simulator.
+   - From the repository root:
+     ```sh
+     dart run tools/visual_review.dart baseline -d macos
+     dart run tools/visual_review.dart capture  -d macos
+     dart run tools/visual_review.dart diff --open
+     # Or capture + diff in one command (optionally scoped):
+     dart run tools/visual_review.dart run -d macos --filter=readersettings --open
+     ```
+   - Generates a self-contained offline HTML report at `.visual_review/report.html` with side-by-side, split-curtain, overlay opacity, and amplified pixel-diff modes (`j`/`k` navigate, `d` cycle mode, `v` mark viewed).
 
-- The spectrum, grid, paper and ink backgrounds make edge behavior easier to compare. Cloud uses the spectrum default.
+## Baseline notes
+
+The generated `lib/main.directories.g.dart` is the component inventory.
+
+- The spectrum, grid, paper and ink backgrounds make edge behavior easier to compare.
 - Reduce Transparency, High Contrast, Reduce Motion, Bold Text, and Right to Left are independently configurable in the Accessibility addon.
 - Media and reader cases use synthetic data. Controls without an underlying service use inert callbacks. No files, playback or network access are required.
-- Preview tests check mounting, layout and cleanup. Cloud captures fallback appearance. Neither establishes native optical fidelity, touch latency or haptic equivalence. The [roadmap](../../docs/liquid-glass-roadmap.md) covers those checks.
+- CI golden tests verify layout and fallback styling; `tools/visual_review.dart` verifies real native GPU / Impeller optical rendering. The [roadmap](../../docs/liquid-glass-roadmap.md) covers touch latency and haptic verification.

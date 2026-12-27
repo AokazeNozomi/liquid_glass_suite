@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:adaptive_fold_kit/adaptive_fold_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
@@ -13,23 +15,26 @@ Widget _wrap(Widget child, {bool dark = true}) => GlassTheme(
 );
 
 void main() {
-  test('SpreadLayoutEngine honors Book Pose auto double-page and spine gutter', () {
-    const book = FoldPostureGeometry(
-      posture: FoldPosture.bookHalfOpened,
-      hingeBounds: Rect.fromLTRB(440, 0, 456, 626),
-    );
-    expect(
-      SpreadLayoutEngine.shouldUseDoublePage(
-        layoutMode: PageLayoutMode.auto,
-        direction: ReadingDirection.rtl,
-        viewportWidth: 620,
-        viewportHeight: 626,
-        fold: book,
-      ),
-      isTrue,
-    );
-    expect(SpreadLayoutEngine.bookSpineGutterWidth(book), 16.0);
-  });
+  test(
+    'SpreadLayoutEngine honors Book Pose auto double-page and spine gutter',
+    () {
+      const book = FoldPostureGeometry(
+        posture: FoldPosture.bookHalfOpened,
+        hingeBounds: Rect.fromLTRB(440, 0, 456, 626),
+      );
+      expect(
+        SpreadLayoutEngine.shouldUseDoublePage(
+          layoutMode: PageLayoutMode.auto,
+          direction: ReadingDirection.rtl,
+          viewportWidth: 620,
+          viewportHeight: 626,
+          fold: book,
+        ),
+        isTrue,
+      );
+      expect(SpreadLayoutEngine.bookSpineGutterWidth(book), 16.0);
+    },
+  );
 
   test('SpreadLayoutEngine isolates forceWideSpread pages cleanly', () {
     const pages = [
@@ -111,58 +116,69 @@ void main() {
     );
   });
 
-  testWidgets('TabletopReaderDeck defaults to spoiler-free Chapters tab and switches to Pages', (tester) async {
-    int? jumped;
-    await tester.pumpWidget(
-      _wrap(
-        Scaffold(
-          body: TabletopReaderDeck(
-            chapters: const [
-              ComicChapter(
-                id: 'c1',
-                title: 'Chapter 1',
-                startPageIndex: 0,
-                pageCount: 18,
-              ),
-            ],
-            bookmarks: const [
-              ComicPageBookmark(id: 'b1', pageIndex: 4, title: 'Favorite panel'),
-            ],
-            pageCount: 18,
-            currentPage: 0,
-            pageGridColumns: 6,
-            onJumpToPage: (p) => jumped = p,
-            pageThumbBuilder: (_, i) => ColoredBox(color: Colors.grey, child: Text('p$i')),
+  testWidgets(
+    'TabletopReaderDeck defaults to spoiler-free Chapters tab and switches to Pages',
+    (tester) async {
+      int? jumped;
+      await tester.pumpWidget(
+        _wrap(
+          Scaffold(
+            body: TabletopReaderDeck(
+              chapters: const [
+                ComicChapter(
+                  id: 'c1',
+                  title: 'Chapter 1',
+                  startPageIndex: 0,
+                  pageCount: 18,
+                ),
+              ],
+              bookmarks: const [
+                ComicPageBookmark(
+                  id: 'b1',
+                  pageIndex: 4,
+                  title: 'Favorite panel',
+                ),
+              ],
+              pageCount: 18,
+              currentPage: 0,
+              pageGridColumns: 6,
+              onJumpToPage: (p) => jumped = p,
+              pageThumbBuilder: (_, i) =>
+                  ColoredBox(color: Colors.grey, child: Text('p$i')),
+            ),
           ),
         ),
-      ),
-    );
-    expect(find.text('Chapter 1'), findsOneWidget);
-    await tester.tap(find.text('Bookmarks'));
-    await tester.pumpAndSettle();
-    expect(find.text('Favorite panel'), findsOneWidget);
-    await tester.tap(find.text('Favorite panel'));
-    expect(jumped, 4);
-  });
+      );
+      expect(find.text('Chapter 1'), findsOneWidget);
+      await tester.tap(find.text('Bookmarks'));
+      await tester.pumpAndSettle();
+      expect(find.text('Favorite panel'), findsOneWidget);
+      await tester.tap(find.text('Favorite panel'));
+      expect(jumped, 4);
+    },
+  );
 
-  testWidgets('AdaptiveMangaReader renders with MemoryComicPageSource cleanly', (tester) async {
-    final source = MemoryComicPageSource(
-      title: 'Orbital Drift Vol. 1',
-      pages: const [
-        ComicPageMeta(index: 0, label: '1', width: 800, height: 1200),
-        ComicPageMeta(index: 1, label: '2', width: 800, height: 1200),
-      ],
-      pageWidgetBuilder: (_, idx) => Center(child: Text('Art $idx')),
-    );
-    await tester.pumpWidget(
-      _wrap(AdaptiveMangaReader(source: source)),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Orbital Drift Vol. 1'), findsOneWidget);
-    expect(find.text('Art 0'), findsOneWidget);
-  });
+  testWidgets(
+    'AdaptiveMangaReader renders with MemoryComicPageSource cleanly',
+    (tester) async {
+      final source = MemoryComicPageSource(
+        title: 'Orbital Drift Vol. 1',
+        pages: const [
+          ComicPageMeta(index: 0, label: '1', width: 800, height: 1200),
+          ComicPageMeta(index: 1, label: '2', width: 800, height: 1200),
+        ],
+        pageWidgetBuilder: (_, idx) => Center(child: Text('Art $idx')),
+      );
+      await tester.pumpWidget(_wrap(AdaptiveMangaReader(source: source)));
+      await tester.pumpAndSettle();
+      expect(find.text('Orbital Drift Vol. 1'), findsOneWidget);
+      expect(find.text('Art 0'), findsOneWidget);
+    },
+  );
 
-  testWidgets('ReaderSettingsPopoverContent adapts cleanly in Light Mode', (tester) async {
+  testWidgets('ReaderSettingsPopoverContent adapts cleanly in Light Mode', (
+    tester,
+  ) async {
     var dir = ReadingDirection.rtl;
     await tester.pumpWidget(
       _wrap(
@@ -216,47 +232,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('ReaderSettingsController updates state and round-trips JSON cleanly', () {
-    final ctrl = ReaderSettingsController();
-    addTearDown(ctrl.dispose);
-    ctrl
-      ..setDirection(ReadingDirection.ltr)
-      ..setLayoutMode(PageLayoutMode.doublePage)
-      ..setBackdrop(ReaderBackdrop.sepia)
-      ..setPageFilter(ReaderPageFilter.highContrast)
-      ..setAlwaysShowPageNumber(true);
+  test(
+    'ReaderSettingsController updates state and round-trips JSON cleanly',
+    () {
+      final ctrl = ReaderSettingsController();
+      addTearDown(ctrl.dispose);
+      ctrl
+        ..setDirection(ReadingDirection.ltr)
+        ..setLayoutMode(PageLayoutMode.doublePage)
+        ..setBackdrop(ReaderBackdrop.sepia)
+        ..setPageFilter(ReaderPageFilter.highContrast)
+        ..setAlwaysShowPageNumber(true);
 
-    final restored = ReaderSettings.fromJson(ctrl.value.toJson());
-    expect(restored, ctrl.value);
-    expect(restored.direction, ReadingDirection.ltr);
-    expect(restored.backdrop, ReaderBackdrop.sepia);
-    ctrl.reset();
-    expect(ctrl.value, const ReaderSettings());
-  });
+      final restored = ReaderSettings.fromJson(ctrl.value.toJson());
+      expect(restored, ctrl.value);
+      expect(restored.direction, ReadingDirection.ltr);
+      expect(restored.backdrop, ReaderBackdrop.sepia);
+      ctrl.reset();
+      expect(ctrl.value, const ReaderSettings());
+    },
+  );
 
-  testWidgets('ReaderSettingsPopoverContent.controlled drives ReaderSettingsController', (tester) async {
-    final ctrl = ReaderSettingsController();
-    addTearDown(ctrl.dispose);
+  testWidgets(
+    'ReaderSettingsPopoverContent.controlled drives ReaderSettingsController',
+    (tester) async {
+      final ctrl = ReaderSettingsController();
+      addTearDown(ctrl.dispose);
 
-    await tester.pumpWidget(
-      _wrap(
-        Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 316,
-              child: ReaderSettingsPopoverContent.controlled(controller: ctrl),
+      await tester.pumpWidget(
+        _wrap(
+          Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 316,
+                child: ReaderSettingsPopoverContent.controlled(
+                  controller: ctrl,
+                ),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('LTR'));
-    await tester.pumpAndSettle();
-    expect(ctrl.value.direction, ReadingDirection.ltr);
-  });
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('LTR'));
+      await tester.pumpAndSettle();
+      expect(ctrl.value.direction, ReadingDirection.ltr);
+    },
+  );
 
-  testWidgets('TabletopReaderDeck supports externally controlled tabIndex', (tester) async {
+  testWidgets('TabletopReaderDeck supports externally controlled tabIndex', (
+    tester,
+  ) async {
     var activeTab = 0;
     await tester.pumpWidget(
       _wrap(
@@ -266,7 +292,12 @@ void main() {
               tabIndex: activeTab,
               onTabChanged: (t) => setState(() => activeTab = t),
               chapters: const [
-                ComicChapter(id: 'c1', title: 'Ch. 1', startPageIndex: 0, pageCount: 12),
+                ComicChapter(
+                  id: 'c1',
+                  title: 'Ch. 1',
+                  startPageIndex: 0,
+                  pageCount: 12,
+                ),
               ],
               bookmarks: const [
                 ComicPageBookmark(id: 'b1', pageIndex: 2, title: 'Saved Panel'),
@@ -367,6 +398,432 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ListView), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'AdaptiveMangaReader splitWidePages steps cleanly forward and back across both halves',
+    (tester) async {
+      final ctrl = ReaderSettingsController(
+        const ReaderSettings(
+          direction: ReadingDirection.ltr,
+          layoutMode: PageLayoutMode.singlePage,
+          splitWidePages: true,
+          pageTurn: ReaderPageTurn.instant,
+          alwaysShowPageNumber: true,
+        ),
+      );
+      addTearDown(ctrl.dispose);
+
+      final source = MemoryComicPageSource(
+        title: 'Split Test',
+        pages: const [
+          ComicPageMeta(index: 0, label: '1', width: 800, height: 1200),
+          ComicPageMeta(index: 1, label: '2', width: 2400, height: 1200),
+          ComicPageMeta(index: 2, label: '3', width: 800, height: 1200),
+        ],
+        pageWidgetBuilder: (_, idx) => Center(child: Text('SplitArt $idx')),
+      );
+
+      await tester.pumpWidget(
+        _wrap(AdaptiveMangaReader(source: source, settingsController: ctrl)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('SplitArt 0'), findsOneWidget);
+
+      // Hide HUD first so tap zones are active.
+      await tester.tapAt(const Offset(400, 300));
+      await tester.pumpAndSettle();
+
+      AlignmentGeometry currentSplitAlignment() => tester
+          .widget<Align>(
+            find.ancestor(
+              of: find.text('SplitArt 1'),
+              matching: find.byWidgetPredicate(
+                (w) => w is Align && w.widthFactor == 0.5,
+              ),
+            ),
+          )
+          .alignment;
+
+      // Forward: 0 -> 1 (left half) -> 1 (right half) -> 2
+      await tester.tapAt(const Offset(760, 300));
+      await tester.pumpAndSettle();
+      expect(find.text('SplitArt 1'), findsOneWidget);
+      expect(currentSplitAlignment(), Alignment.centerLeft);
+
+      await tester.tapAt(const Offset(760, 300));
+      await tester.pumpAndSettle();
+      expect(find.text('SplitArt 1'), findsOneWidget);
+      expect(currentSplitAlignment(), Alignment.centerRight);
+
+      await tester.tapAt(const Offset(760, 300));
+      await tester.pumpAndSettle();
+      expect(find.text('SplitArt 2'), findsOneWidget);
+
+      // Back: 2 -> 1 (right half) -> 1 (left half) -> 0
+      await tester.tapAt(const Offset(40, 300));
+      await tester.pumpAndSettle();
+      expect(find.text('SplitArt 1'), findsOneWidget);
+      expect(currentSplitAlignment(), Alignment.centerRight);
+      await tester.tapAt(const Offset(40, 300));
+      await tester.pumpAndSettle();
+      expect(find.text('SplitArt 1'), findsOneWidget);
+      expect(currentSplitAlignment(), Alignment.centerLeft);
+      await tester.tapAt(const Offset(40, 300));
+      await tester.pumpAndSettle();
+      expect(find.text('SplitArt 0'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'AdaptiveMangaReader loads bytesLoader once and caches across HUD toggles',
+    (tester) async {
+      final png = Uint8List.fromList(const [
+        0x89,
+        0x50,
+        0x4E,
+        0x47,
+        0x0D,
+        0x0A,
+        0x1A,
+        0x0A,
+        0x00,
+        0x00,
+        0x00,
+        0x0D,
+        0x49,
+        0x48,
+        0x44,
+        0x52,
+        0x00,
+        0x00,
+        0x00,
+        0x01,
+        0x00,
+        0x00,
+        0x00,
+        0x01,
+        0x08,
+        0x06,
+        0x00,
+        0x00,
+        0x00,
+        0x1F,
+        0x15,
+        0xC4,
+        0x89,
+        0x00,
+        0x00,
+        0x00,
+        0x0A,
+        0x49,
+        0x44,
+        0x41,
+        0x54,
+        0x78,
+        0x9C,
+        0x63,
+        0x00,
+        0x01,
+        0x00,
+        0x00,
+        0x05,
+        0x00,
+        0x01,
+        0x0D,
+        0x0A,
+        0x2D,
+        0xB4,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x49,
+        0x45,
+        0x4E,
+        0x44,
+        0xAE,
+        0x42,
+        0x60,
+        0x82,
+      ]);
+      final calls = <int>[];
+      final source = MemoryComicPageSource(
+        title: 'Bytes Manga',
+        pages: const [
+          ComicPageMeta(index: 0, label: '1', width: 800, height: 1200),
+        ],
+        bytesLoader: (idx) async {
+          calls.add(idx);
+          return png;
+        },
+      );
+
+      await tester.pumpWidget(_wrap(AdaptiveMangaReader(source: source)));
+      await tester.pumpAndSettle();
+      expect(find.byType(Image), findsWidgets);
+      final initialCalls = calls.where((i) => i == 0).length;
+      expect(initialCalls, greaterThanOrEqualTo(1));
+
+      // Toggle HUD twice and verify page 0 bytes are not re-fetched on rebuild.
+      await tester.tapAt(const Offset(400, 300));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(400, 300));
+      await tester.pumpAndSettle();
+      expect(calls.where((i) => i == 0).length, equals(initialCalls));
+    },
+  );
+
+  testWidgets(
+    'Book-leaf scrubbers scope hits, survive narrow tracks, and respect reduceTransparency',
+    (tester) async {
+      var behindTaps = 0;
+      const slots = [
+        LiquidGlassBookLeafSlot(primaryIndex: 0),
+        LiquidGlassBookLeafSlot(primaryIndex: 1),
+      ];
+      await tester.pumpWidget(
+        _wrap(
+          Stack(
+            children: [
+              Positioned(
+                top: 16,
+                left: 16,
+                child: ElevatedButton(
+                  onPressed: () => behindTaps++,
+                  child: const Text('Behind'),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 16,
+                child: LiquidGlassBookLeafScrubber(
+                  totalPages: 2,
+                  slots: slots,
+                  activeSlotIndex: 0,
+                  pagePreviewBuilder: (_, _) => const SizedBox.expand(),
+                  onSlotChanged: (_) {},
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Behind'));
+      expect(behindTaps, 1);
+
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            width: 0,
+            height: 0,
+            child: LiquidGlassBookLeafScrubber(
+              totalPages: 2,
+              slots: slots,
+              activeSlotIndex: 0,
+              pagePreviewBuilder: (_, _) => const SizedBox.expand(),
+              onSlotChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(
+        GlassTheme(
+          data: const GlassThemeData(reduceTransparency: true),
+          child: MaterialApp(
+            theme: ThemeData.dark(),
+            home: Scaffold(
+              body: Column(
+                children: [
+                  SizedBox(
+                    width: 240,
+                    child: LiquidGlassBookLeafScrubber(
+                      totalPages: 2,
+                      slots: slots,
+                      activeSlotIndex: 0,
+                      pagePreviewBuilder: (_, _) => const SizedBox.expand(),
+                      onSlotChanged: (_) {},
+                    ),
+                  ),
+                  SizedBox(
+                    height: 240,
+                    child: LiquidGlassVerticalBookLeafRail(
+                      totalPages: 2,
+                      currentIndex: 0,
+                      pagePreviewBuilder: (_, _) => const SizedBox.expand(),
+                      onPageChanged: (_) {},
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(LiquidGlass), findsNothing);
+    },
+  );
+
+  testWidgets('MangaPageContextMenuHost delegates to GlassContextMenu', (
+    tester,
+  ) async {
+    var exported = false;
+    await tester.pumpWidget(
+      _wrap(
+        Scaffold(
+          body: Center(
+            child: MangaPageContextMenuHost(
+              pageIndex: 0,
+              isDoublePageMode: false,
+              isBookmarked: false,
+              isWideSpread: false,
+              onExportPage: () => exported = true,
+              child: const SizedBox(
+                width: 120,
+                height: 160,
+                child: Center(child: Text('Leaf Page')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(GlassContextMenu), findsOneWidget);
+    await tester.longPress(find.text('Leaf Page'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Export Page'));
+    await tester.pumpAndSettle();
+    expect(exported, isTrue);
+  });
+
+  testWidgets(
+    'TabletopReaderDeck renders chapter rows in GlassContainer with legible dark-mode page count',
+    (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          Scaffold(
+            body: TabletopReaderDeck(
+              chapters: const [
+                ComicChapter(
+                  id: 'c1',
+                  title: 'Chapter One',
+                  startPageIndex: 0,
+                  pageCount: 12,
+                ),
+              ],
+              bookmarks: const [],
+              pageCount: 12,
+              currentPage: 0,
+              onJumpToPage: (_) {},
+              pageThumbBuilder: (_, i) => Text('p$i'),
+            ),
+          ),
+          dark: true,
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.ancestor(
+          of: find.text('Chapter One'),
+          matching: find.byType(GlassContainer),
+        ),
+        findsOneWidget,
+      );
+      final pageCountText = tester.widget<Text>(find.text('12p'));
+      expect(pageCountText.style?.color, equals(GlassColors.dark.labelPrimary));
+      expect(
+        pageCountText.style?.color,
+        isNot(equals(GlassColors.dark.accent)),
+      );
+    },
+  );
+
+  testWidgets(
+    'ReaderSettingsPopoverContent wraps itself in a Liquid Glass popover platter standalone with zero AnimatedOpacity, and skips nesting inside solid hosts',
+    (tester) async {
+      final ctrl = ReaderSettingsController();
+      addTearDown(ctrl.dispose);
+
+      for (final isDark in [true, false]) {
+        await tester.pumpWidget(
+          _wrap(
+            Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 316,
+                  child: ReaderSettingsPopoverContent.controlled(
+                    controller: ctrl,
+                  ),
+                ),
+              ),
+            ),
+            dark: isDark,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final hostGlass = find.ancestor(
+          of: find.text('Direction'),
+          matching: find.byType(GlassContainer),
+        );
+        expect(hostGlass, findsOneWidget);
+        final container = tester.widget<GlassContainer>(hostGlass);
+        expect(container.role, equals(GlassSurfaceRole.popover));
+        expect(container.useOwnLayer, isTrue);
+
+        final innerStyle = tester.widget<InheritedGlassSurfaceStyle>(
+          find
+              .descendant(
+                of: hostGlass,
+                matching: find.byType(InheritedGlassSurfaceStyle),
+              )
+              .first,
+        );
+        expect(innerStyle.surfaceStyle, equals(GlassSurfaceStyle.solid));
+
+        expect(
+          find.descendant(
+            of: find.byType(ReaderSettingsPopoverContent),
+            matching: find.byType(AnimatedOpacity),
+          ),
+          findsNothing,
+        );
+      }
+
+      // Inside an existing solid popover host, do not nest a redundant GlassContainer.
+      await tester.pumpWidget(
+        _wrap(
+          Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 316,
+                child: InheritedGlassSurfaceStyle(
+                  surfaceStyle: GlassSurfaceStyle.solid,
+                  child: ReaderSettingsPopoverContent.controlled(
+                    controller: ctrl,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          dark: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(ReaderSettingsPopoverContent),
+          matching: find.byType(GlassContainer),
+        ),
+        findsNothing,
+      );
     },
   );
 }

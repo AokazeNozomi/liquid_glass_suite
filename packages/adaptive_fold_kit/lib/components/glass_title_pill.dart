@@ -1,8 +1,6 @@
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/adaptive_glass_colors.dart';
-
 /// Compact `44pt` Liquid Glass `[leading? | Title ⌄]` capsule powered by
 /// `liquid_glass_suite`'s [GlassPopover] and [GlassButton.custom], shared
 /// across Audio, Video, Photo, and Manga viewers.
@@ -19,7 +17,8 @@ class GlassTitlePill extends StatelessWidget {
   });
 
   final String title;
-  final Widget Function(BuildContext context, VoidCallback close) popoverBuilder;
+  final Widget Function(BuildContext context, VoidCallback close)
+  popoverBuilder;
   final Widget? leading;
   final String? semanticLabel;
   final double popoverWidth;
@@ -28,7 +27,7 @@ class GlassTitlePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AdaptiveGlassColors.of(context);
+    final colors = GlassTheme.colorsOf(context);
     final fg = clear ? Colors.white : colors.labelPrimary;
     final chevronColor = clear ? Colors.white70 : colors.labelSecondary;
 

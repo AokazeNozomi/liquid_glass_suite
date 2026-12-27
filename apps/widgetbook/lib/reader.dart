@@ -17,12 +17,7 @@ Widget _page(BuildContext context, int index) => ColoredBox(
   child: Center(child: Text('${index + 1}')),
 );
 
-@book.UseCase(
-  name: 'In memory',
-  type: AdaptiveMangaReader,
-  path: 'Reader',
-  cloudExclude: true,
-)
+@book.UseCase(name: 'In memory', type: AdaptiveMangaReader, path: 'Reader')
 Widget reader(BuildContext context) => AdaptiveMangaReader(
   source: MemoryComicPageSource(
     title: 'The crossing',
@@ -39,20 +34,31 @@ Widget reader(BuildContext context) => AdaptiveMangaReader(
   type: LiquidGlassBookLeafScrubber,
   path: 'Reader',
 )
-Widget scrub(BuildContext context) {
+Widget scrub(BuildContext context) => const _HorizontalScrubberFixture();
+
+class _HorizontalScrubberFixture extends StatefulWidget {
+  const _HorizontalScrubberFixture();
+
+  @override
+  State<_HorizontalScrubberFixture> createState() =>
+      _HorizontalScrubberFixtureState();
+}
+
+class _HorizontalScrubberFixtureState
+    extends State<_HorizontalScrubberFixture> {
   var index = 2;
   final slots = List.generate(
     _count,
     (i) => LiquidGlassBookLeafSlot(primaryIndex: i),
   );
-  return StatefulBuilder(
-    builder: (_, update) => LiquidGlassBookLeafScrubber(
-      totalPages: _count,
-      slots: slots,
-      activeSlotIndex: index,
-      pagePreviewBuilder: _page,
-      onSlotChanged: (i) => update(() => index = i),
-    ),
+
+  @override
+  Widget build(BuildContext context) => LiquidGlassBookLeafScrubber(
+    totalPages: _count,
+    slots: slots,
+    activeSlotIndex: index,
+    pagePreviewBuilder: _page,
+    onSlotChanged: (i) => setState(() => index = i),
   );
 }
 
@@ -61,15 +67,24 @@ Widget scrub(BuildContext context) {
   type: LiquidGlassVerticalBookLeafRail,
   path: 'Reader',
 )
-Widget rail(BuildContext context) {
+Widget rail(BuildContext context) => const _VerticalRailFixture();
+
+class _VerticalRailFixture extends StatefulWidget {
+  const _VerticalRailFixture();
+
+  @override
+  State<_VerticalRailFixture> createState() => _VerticalRailFixtureState();
+}
+
+class _VerticalRailFixtureState extends State<_VerticalRailFixture> {
   var index = 2;
-  return StatefulBuilder(
-    builder: (_, update) => LiquidGlassVerticalBookLeafRail(
-      totalPages: _count,
-      currentIndex: index,
-      pagePreviewBuilder: _page,
-      onPageChanged: (i) => update(() => index = i),
-    ),
+
+  @override
+  Widget build(BuildContext context) => LiquidGlassVerticalBookLeafRail(
+    totalPages: _count,
+    currentIndex: index,
+    pagePreviewBuilder: _page,
+    onPageChanged: (i) => setState(() => index = i),
   );
 }
 
@@ -77,7 +92,6 @@ Widget rail(BuildContext context) {
   name: 'Page actions',
   type: MangaPageContextMenuHost,
   path: 'Reader',
-  cloudExclude: true,
 )
 Widget pageMenu(BuildContext context) => MangaPageContextMenuHost(
   pageIndex: 1,

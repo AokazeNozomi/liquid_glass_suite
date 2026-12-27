@@ -16,6 +16,7 @@ enum GlassRenderBackend {
 abstract final class GlassRuntime {
   static GlassRenderBackend _backend = GlassRenderBackend.fakeGlass;
   static String? _fallbackReason;
+  static Future<GlassRenderBackend>? _inFlightPrecache;
 
   /// Currently detected rendering backend.
   static GlassRenderBackend get backend => _backend;
@@ -28,8 +29,23 @@ abstract final class GlassRuntime {
   static String? get fallbackReason => _fallbackReason;
 
   /// Precaches `liquid_glass_renderer` shaders and records whether the native
-  /// Flutter GPU geometry bundle loaded cleanly.
-  static Future<GlassRenderBackend> precache() async {
+  /// Flutter GPU geometry bundle loaded cleanly. Concurrent calls share the
+  /// same in-flight future so [FlutterError.onError] is never restored out of
+  /// order.
+  static Future<GlassRenderBackend> precache() {
+    final existing = _inFlightPrecache;
+    if (existing != null) return existing;
+    final future = _runPrecache();
+    _inFlightPrecache = future;
+    future.whenComplete(() {
+      if (identical(_inFlightPrecache, future)) {
+        _inFlightPrecache = null;
+      }
+    });
+    return future;
+  }
+
+  static Future<GlassRenderBackend> _runPrecache() async {
     if (kIsWeb) {
       _backend = GlassRenderBackend.fakeGlass;
       _fallbackReason = 'Web platform uses FakeGlass';
@@ -47,8 +63,7 @@ abstract final class GlassRuntime {
     final previousOnError = FlutterError.onError;
     FlutterErrorDetails? rendererError;
     FlutterError.onError = (details) {
-      if (rendererError == null &&
-          details.library == 'liquid_glass_renderer') {
+      if (rendererError == null && details.library == 'liquid_glass_renderer') {
         rendererError = details;
       }
       previousOnError?.call(details);
@@ -76,6 +91,7 @@ abstract final class GlassRuntime {
     GlassRenderBackend backend = GlassRenderBackend.fakeGlass,
     String? fallbackReason,
   }) {
+    _inFlightPrecache = null;
     _backend = backend;
     _fallbackReason = fallbackReason;
   }

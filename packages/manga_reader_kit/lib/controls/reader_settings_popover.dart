@@ -1,3 +1,4 @@
+import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/spread_layout_engine.dart';
@@ -132,7 +133,7 @@ class _ReaderSettingsPopoverContentState
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final body = Padding(
       padding: const EdgeInsets.all(12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -142,7 +143,9 @@ class _ReaderSettingsPopoverContentState
             selectedIndex: _tabIndex,
             onSelected: _selectTab,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          const GlassMenuDivider(indent: 4, endIndent: 4),
+          const SizedBox(height: 8),
           AnimatedSize(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
@@ -183,6 +186,20 @@ class _ReaderSettingsPopoverContentState
             },
           ),
         ],
+      ),
+    );
+
+    final inSolidHost =
+        InheritedGlassSurfaceStyle.of(context) == GlassSurfaceStyle.solid;
+    if (inSolidHost) return body;
+
+    return GlassContainer(
+      shape: const LiquidRoundedSuperellipse(borderRadius: 30),
+      role: GlassSurfaceRole.popover,
+      useOwnLayer: true,
+      child: InheritedGlassSurfaceStyle(
+        surfaceStyle: GlassSurfaceStyle.solid,
+        child: body,
       ),
     );
   }

@@ -31,7 +31,6 @@ class GlassButton extends StatefulWidget {
     this.shape = const LiquidRoundedSuperellipse(borderRadius: 22),
     this.padding,
     this.tintColor,
-    this.color,
     this.enabled = true,
     this.surfaceStyle,
     this.useOwnLayer = false,
@@ -53,7 +52,6 @@ class GlassButton extends StatefulWidget {
     this.shape = const LiquidRoundedSuperellipse(borderRadius: 22),
     this.padding,
     this.tintColor,
-    this.color,
     this.enabled = true,
     this.surfaceStyle,
     this.useOwnLayer = false,
@@ -94,10 +92,6 @@ class GlassButton extends StatefulWidget {
 
   /// Optional glass tint override.
   final Color? tintColor;
-
-  /// Optional fallback color alias used when [tintColor] is omitted on
-  /// [GlassButtonStyle.prominent].
-  final Color? color;
 
   /// Whether the button accepts taps and interactive stretch/glow feedback.
   final bool enabled;
@@ -143,8 +137,7 @@ class _GlassButtonState extends State<GlassButton> {
         widget.surfaceStyle ?? InheritedGlassSurfaceStyle.of(context);
 
     final effectiveTint = switch (widget.style) {
-      GlassButtonStyle.prominent =>
-        widget.tintColor ?? widget.color ?? theme.accentColor,
+      GlassButtonStyle.prominent => widget.tintColor ?? theme.accentColor,
       GlassButtonStyle.filled => widget.tintColor,
       GlassButtonStyle.plain => null,
     };
@@ -152,15 +145,17 @@ class _GlassButtonState extends State<GlassButton> {
     final fg = widget.style == GlassButtonStyle.prominent
         ? CupertinoColors.white
         : (isDark ? CupertinoColors.white : const Color(0xFF111318));
+    final effectiveFg = widget.enabled ? fg : fg.withValues(alpha: 0.42);
 
-    Widget inner = widget.child ??
+    Widget inner =
+        widget.child ??
         Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (widget.icon != null) ...[
               IconTheme.merge(
-                data: IconThemeData(color: fg, size: 17),
+                data: IconThemeData(color: effectiveFg, size: 17),
                 child: widget.icon!,
               ),
               if (widget.label != null) const SizedBox(width: 7),
@@ -175,7 +170,7 @@ class _GlassButtonState extends State<GlassButton> {
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     letterSpacing: -0.2,
-                    color: fg,
+                    color: effectiveFg,
                     decoration: TextDecoration.none,
                   ),
                 ),
@@ -194,9 +189,9 @@ class _GlassButtonState extends State<GlassButton> {
 
     if (!widget.enabled) {
       inner = DefaultTextStyle.merge(
-        style: TextStyle(color: fg.withValues(alpha: 0.42)),
+        style: TextStyle(color: effectiveFg),
         child: IconTheme.merge(
-          data: IconThemeData(color: fg.withValues(alpha: 0.42)),
+          data: IconThemeData(color: effectiveFg),
           child: inner,
         ),
       );
@@ -253,8 +248,9 @@ class _GlassButtonState extends State<GlassButton> {
         onTap: _interactive ? widget.onTap : null,
         onTapDown: _interactive ? (_) => setState(() => _pressed = true) : null,
         onTapUp: _interactive ? (_) => setState(() => _pressed = false) : null,
-        onTapCancel:
-            _interactive ? () => setState(() => _pressed = false) : null,
+        onTapCancel: _interactive
+            ? () => setState(() => _pressed = false)
+            : null,
         child: body,
       ),
     );
@@ -410,23 +406,6 @@ class GlassButtonGroup extends StatelessWidget {
     this.stretch = 0.20,
   });
 
-  /// Convenience constructor for compact icon-action capsules.
-  const GlassButtonGroup.icons({
-    super.key,
-    required this.items,
-    this.borderRadius = 22,
-    this.iconSize = 18,
-    this.itemPadding,
-    this.height = 44,
-    this.useOwnLayer = false,
-    this.grouped = false,
-    this.surfaceStyle,
-    this.spacing = 0.0,
-    this.enableGlow = true,
-    this.interactionScale = 1.02,
-    this.stretch = 0.20,
-  });
-
   /// Items rendered inside the shared glass capsule.
   final List<GlassButtonGroupItem> items;
 
@@ -467,8 +446,8 @@ class GlassButtonGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final reduceMotion = GlassTheme.reduceMotionOf(context);
-    final pad = itemPadding ??
-        const EdgeInsets.symmetric(horizontal: 12, vertical: 10);
+    final pad =
+        itemPadding ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 10);
     final innerRadius = (borderRadius - 4).clamp(4.0, borderRadius);
 
     final rowChildren = <Widget>[];
@@ -490,16 +469,12 @@ class GlassButtonGroup extends StatelessWidget {
 
     Widget content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: rowChildren,
-      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: rowChildren),
     );
 
     if (enableGlow) {
       content = GlassGlow(
-        glowColor:
-            isDark ? const Color(0x28FFFFFF) : const Color(0x2EFFFFFF),
+        glowColor: isDark ? const Color(0x28FFFFFF) : const Color(0x2EFFFFFF),
         child: content,
       );
     }
@@ -557,10 +532,12 @@ class _GroupItemButtonState extends State<_GroupItemButton> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final selectedFill = item.tintColor ??
+    final selectedFill =
+        item.tintColor ??
         (widget.isDark ? const Color(0x28FFFFFF) : const Color(0x1E000000));
-    final pressedFill =
-        widget.isDark ? const Color(0x1EFFFFFF) : const Color(0x14000000);
+    final pressedFill = widget.isDark
+        ? const Color(0x1EFFFFFF)
+        : const Color(0x14000000);
     final bg = item.isSelected
         ? selectedFill
         : (_pressed && _interactive ? pressedFill : _transparent);
@@ -580,10 +557,7 @@ class _GroupItemButtonState extends State<_GroupItemButton> {
         widthFactor: 1.0,
         child: IconTheme.merge(
           data: IconThemeData(size: widget.iconSize),
-          child: Opacity(
-            opacity: item.enabled ? 1.0 : 0.42,
-            child: item.icon,
-          ),
+          child: Opacity(opacity: item.enabled ? 1.0 : 0.42, child: item.icon),
         ),
       ),
     );
@@ -599,8 +573,9 @@ class _GroupItemButtonState extends State<_GroupItemButton> {
         onTap: _interactive ? item.onPressed : null,
         onTapDown: _interactive ? (_) => setState(() => _pressed = true) : null,
         onTapUp: _interactive ? (_) => setState(() => _pressed = false) : null,
-        onTapCancel:
-            _interactive ? () => setState(() => _pressed = false) : null,
+        onTapCancel: _interactive
+            ? () => setState(() => _pressed = false)
+            : null,
         child: child,
       ),
     );

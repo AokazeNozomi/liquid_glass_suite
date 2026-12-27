@@ -1,6 +1,6 @@
 /// Shared non-glass foldable hinge layout engine, responsive size classes,
 /// pinch-to-zoom column wrapper, SF-proportioned vector icons, adaptive
-/// studio backdrops, color tokens, masonry grid, and fold-aware modal/dialog
+/// studio backdrops, gallery masonry/folder tiles, and fold-aware modal/dialog
 /// helpers built on `liquid_glass_suite`.
 library;
 
@@ -14,8 +14,9 @@ export 'components/glass_floating_progress_pill.dart';
 export 'components/glass_title_pill.dart';
 export 'components/pinch_column_zoom.dart';
 export 'components/vision_action_control.dart';
+export 'gallery/fanned_folder_card.dart';
+export 'gallery/glass_selection_halo.dart';
+export 'gallery/minimalist_masonry_grid.dart';
 export 'icons/glass_icons.dart';
-export 'layout/masonry_grid.dart';
 export 'modals/fold_aware_modal.dart';
 export 'modals/glass_dialogs.dart';
-export 'theme/adaptive_glass_colors.dart';

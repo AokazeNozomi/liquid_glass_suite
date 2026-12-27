@@ -64,21 +64,25 @@ Widget shelves(BuildContext context, {int columns = 3}) =>
         child: Center(child: Text('Vol. ${i + 1}')),
       ),
     );
-@book.UseCase(
-  name: 'Pinch',
-  type: GlassPinchColumnZoom,
-  path: 'Adaptive',
-  cloudExclude: true,
-)
-Widget pinch(BuildContext context) {
+@book.UseCase(name: 'Pinch', type: GlassPinchColumnZoom, path: 'Adaptive')
+Widget pinch(BuildContext context) => const _PinchFixture();
+
+class _PinchFixture extends StatefulWidget {
+  const _PinchFixture();
+
+  @override
+  State<_PinchFixture> createState() => _PinchFixtureState();
+}
+
+class _PinchFixtureState extends State<_PinchFixture> {
   var columns = 3;
-  return StatefulBuilder(
-    builder: (_, update) => GlassPinchColumnZoom(
-      columns: columns,
-      minColumns: 1,
-      maxColumns: 5,
-      onColumnsChanged: (next) => update(() => columns = next),
-      child: shelves(context, columns: columns),
-    ),
+
+  @override
+  Widget build(BuildContext context) => GlassPinchColumnZoom(
+    columns: columns,
+    minColumns: 1,
+    maxColumns: 5,
+    onColumnsChanged: (next) => setState(() => columns = next),
+    child: shelves(context, columns: columns),
   );
 }

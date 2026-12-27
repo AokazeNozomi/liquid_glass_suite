@@ -30,32 +30,51 @@ const _cues = [
 ];
 
 @book.UseCase(name: 'Playback', type: MediaTransportRow, path: 'Media')
-Widget transport(BuildContext context) {
+Widget transport(BuildContext context) => const _TransportFixture();
+
+class _TransportFixture extends StatefulWidget {
+  const _TransportFixture();
+
+  @override
+  State<_TransportFixture> createState() => _TransportFixtureState();
+}
+
+class _TransportFixtureState extends State<_TransportFixture> {
   var playing = false;
-  return StatefulBuilder(
-    builder: (_, update) => MediaTransportRow(
-      isPlaying: playing,
-      onTogglePlay: () => update(() => playing = !playing),
-    ),
+
+  @override
+  Widget build(BuildContext context) => MediaTransportRow(
+    isPlaying: playing,
+    onTogglePlay: () => setState(() => playing = !playing),
   );
 }
 
 @book.UseCase(name: 'Speed', type: MediaDockWingPill, path: 'Media')
 Widget speed(BuildContext context) =>
     MediaDockWingPill(label: '1.5×', onTap: () {});
+
 @book.UseCase(name: 'Timeline', type: LiquidGlassVideoScrubber, path: 'Media')
-Widget timeline(BuildContext context) {
+Widget timeline(BuildContext context) => const _TimelineFixture();
+
+class _TimelineFixture extends StatefulWidget {
+  const _TimelineFixture();
+
+  @override
+  State<_TimelineFixture> createState() => _TimelineFixtureState();
+}
+
+class _TimelineFixtureState extends State<_TimelineFixture> {
   var value = .3;
-  return StatefulBuilder(
-    builder: (_, update) => LiquidGlassVideoScrubber(
-      progress: value,
-      totalSeconds: 120,
-      frameBuilder: (_, p) => ColoredBox(
-        color: Colors.indigo,
-        child: Center(child: Text('${(p * 120).round()} s')),
-      ),
-      onChanged: (v) => update(() => value = v),
+
+  @override
+  Widget build(BuildContext context) => LiquidGlassVideoScrubber(
+    progress: value,
+    totalSeconds: 120,
+    frameBuilder: (_, p) => ColoredBox(
+      color: Colors.indigo,
+      child: Center(child: Text('${(p * 120).round()} s')),
     ),
+    onChanged: (v) => setState(() => value = v),
   );
 }
 

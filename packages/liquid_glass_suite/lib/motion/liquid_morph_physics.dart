@@ -123,6 +123,46 @@ class LiquidMorphState {
   final MorphPhase phase;
 }
 
+/// Input geometry and phase parameters for [LiquidMorphPhysics.compute].
+@immutable
+class LiquidMorphInput {
+  const LiquidMorphInput({
+    required this.rawValue,
+    required this.finalDx,
+    required this.finalDy,
+    this.horizontalOffset = 0.0,
+    this.verticalOffset = 0.0,
+    this.scaleDelta = 1.0,
+    this.adaptiveDamping,
+    this.isClosing = false,
+    this.elapsedSeconds,
+    this.hasHandedOff = false,
+    this.isSettled = false,
+    this.disableAnimations = false,
+    this.phaseStartTriggerWidth = 1.0,
+    this.closeStartProgress = 1.0,
+    this.recoilHalfTravelPx = LiquidMorphPhysics.defaultRecoilHalfTravelPx,
+    this.verticalOnlyRecoil = false,
+  });
+
+  final double rawValue;
+  final double finalDx;
+  final double finalDy;
+  final double horizontalOffset;
+  final double verticalOffset;
+  final double scaleDelta;
+  final bool? adaptiveDamping;
+  final bool isClosing;
+  final double? elapsedSeconds;
+  final bool hasHandedOff;
+  final bool isSettled;
+  final bool disableAnimations;
+  final double phaseStartTriggerWidth;
+  final double closeStartProgress;
+  final double recoilHalfTravelPx;
+  final bool verticalOnlyRecoil;
+}
+
 /// Stateless math engine for iOS 26/27 liquid glass morphing animations.
 ///
 /// Ported from the MIT-licensed `liquid_glass_widgets` calibrated spring and
@@ -194,8 +234,10 @@ abstract final class LiquidMorphPhysics {
   }) {
     final travel = math.sqrt(finalDx * finalDx + finalDy * finalDy);
     if (travel <= _adaptiveThresholdTravel) return baseAmplitude;
-    return (baseAmplitude * _adaptiveThresholdTravel / travel)
-        .clamp(_minBackOutAmplitude, baseAmplitude);
+    return (baseAmplitude * _adaptiveThresholdTravel / travel).clamp(
+      _minBackOutAmplitude,
+      baseAmplitude,
+    );
   }
 
   /// Monotonic corner radius bounded by `min(w, h) / 2` and
@@ -206,8 +248,10 @@ abstract final class LiquidMorphPhysics {
     required double targetRadius,
     required double progress,
   }) {
-    final shortestHalf =
-        math.max(0.0, math.min(currentSize.width, currentSize.height) / 2.0);
+    final shortestHalf = math.max(
+      0.0,
+      math.min(currentSize.width, currentSize.height) / 2.0,
+    );
     final t = progress.clamp(0.0, 1.0);
     final interpolated = triggerRadius + (targetRadius - triggerRadius) * t;
     final upperBound = math.max(triggerRadius, targetRadius);
@@ -222,10 +266,14 @@ abstract final class LiquidMorphPhysics {
     required double targetRadius,
     required double sizeProgress,
   }) {
-    final shortestHalf =
-        math.max(0.0, math.min(currentSize.width, currentSize.height) / 2.0);
-    final restingHalf =
-        math.max(1e-3, math.min(restingSize.width, restingSize.height) / 2.0);
+    final shortestHalf = math.max(
+      0.0,
+      math.min(currentSize.width, currentSize.height) / 2.0,
+    );
+    final restingHalf = math.max(
+      1e-3,
+      math.min(restingSize.width, restingSize.height) / 2.0,
+    );
     final rho0 = (targetRadius / restingHalf).clamp(0.0, 1.0);
     final s = sizeProgress.clamp(0.0, 1.0);
     final roundness =
@@ -280,8 +328,10 @@ abstract final class LiquidMorphPhysics {
     final u = rawValue.clamp(0.0, 1.0);
     final baseEnvelope =
         coreHeight + _closeHeightEnvelopePx * math.pow(u, 1.1).toDouble();
-    final extraAboveEnvelope =
-        math.max(0.0, restingHeight - (coreHeight + _closeHeightEnvelopePx));
+    final extraAboveEnvelope = math.max(
+      0.0,
+      restingHeight - (coreHeight + _closeHeightEnvelopePx),
+    );
     return baseEnvelope + extraAboveEnvelope * math.pow(u, 2.5).toDouble();
   }
 
@@ -299,80 +349,26 @@ abstract final class LiquidMorphPhysics {
     return (3.0 / scaleDelta).clamp(0.2, 1.0);
   }
 
-  /// Parallel close trigger recoil offset peaking around `~183 ms`.
-  static Offset recoilOffsetForElapsed({
-    required Offset travel,
-    required double elapsedSeconds,
-    double closeStartProgress = 1.0,
-    double recoilHalfTravelPx = defaultRecoilHalfTravelPx,
-    bool verticalOnlyRecoil = false,
-  }) {
-    if (elapsedSeconds <= 0.0 || closeStartProgress <= 0.001) {
-      return Offset.zero;
-    }
-    final pulse =
-        _recoilPulse(elapsedSeconds) * closeStartProgress.clamp(0.0, 1.0);
-    final pureY = verticalOnlyRecoil && travel.dy.abs() > 1.0;
-    final effDx = pureY ? 0.0 : travel.dx;
-    final effDist = pureY ? travel.dy.abs() : travel.distance;
-    final denom = effDist + recoilHalfTravelPx;
-    return Offset(
-      -(_maxRecoilPx * effDx / denom) * pulse,
-      -(_maxRecoilPx * travel.dy / denom) * pulse,
-    );
-  }
-
-  /// Tactile trigger impact compression scale (`~0.96–1.0`) during close.
-  static double impactScaleForElapsed({
-    required Offset travel,
-    required double elapsedSeconds,
-    double closeStartProgress = 1.0,
-  }) {
-    if (elapsedSeconds <= 0.0 || closeStartProgress <= 0.001) return 1.0;
-    final pulse =
-        _recoilPulse(elapsedSeconds) * closeStartProgress.clamp(0.0, 1.0);
-    final travelMag = travel.distance;
-    final impactDepth =
-        0.025 + 0.015 * (travelMag / (travelMag + _impactHalfTravelPx));
-    return (1.0 - impactDepth * pulse).clamp(0.92, 1.02);
-  }
-
-  /// Wide-trigger centered width re-expansion progress with `+1.6%` splash.
-  static double closeTriggerWidthForElapsed(
-    double elapsedSeconds, {
-    double startWidthProgress = 0.0,
-  }) {
-    final sWidth = _stepResponse(
-      elapsedSeconds,
-      _closeTriggerWidthOmega0,
-      _closeTriggerWidthZeta,
-    );
-    final startW = startWidthProgress.clamp(0.0, 1.0);
-    return startW + (1.0 - startW) * sWidth;
-  }
-
   /// Computes the full [LiquidMorphState] for one animation frame.
-  static LiquidMorphState compute({
-    required double rawValue,
-    required double finalDx,
-    required double finalDy,
-    double horizontalOffset = 0.0,
-    double verticalOffset = 0.0,
-    double scaleDelta = 1.0,
-    bool? adaptiveDamping,
-    bool isClosing = false,
-    double? elapsedSeconds,
-    bool hasHandedOff = false,
-    bool isSettled = false,
-    bool disableAnimations = false,
-    double phaseStartTriggerWidth = 1.0,
-    double closeStartProgress = 1.0,
-    double recoilHalfTravelPx = defaultRecoilHalfTravelPx,
-    bool verticalOnlyRecoil = false,
-  }) {
+  static LiquidMorphState compute(LiquidMorphInput input) {
+    final rawValue = input.rawValue;
+    final finalDx = input.finalDx;
+    final finalDy = input.finalDy;
+    final horizontalOffset = input.horizontalOffset;
+    final verticalOffset = input.verticalOffset;
+    final scaleDelta = input.scaleDelta;
+    final isClosing = input.isClosing;
+    final elapsedSeconds = input.elapsedSeconds;
+    final hasHandedOff = input.hasHandedOff;
+    final isSettled = input.isSettled;
+    final disableAnimations = input.disableAnimations;
+    final phaseStartTriggerWidth = input.phaseStartTriggerWidth;
+    final closeStartProgress = input.closeStartProgress;
+    final recoilHalfTravelPx = input.recoilHalfTravelPx;
+    final verticalOnlyRecoil = input.verticalOnlyRecoil;
     final clampedValue = rawValue.clamp(0.0, 1.0);
     final closeUndershoot = rawValue < 0.0 ? rawValue : 0.0;
-    final adaptive = adaptiveDamping ?? (scaleDelta > 1.5);
+    final adaptive = input.adaptiveDamping ?? (scaleDelta > 1.5);
 
     final amplitude = adaptive
         ? computeAdaptiveBackOutAmplitude(
@@ -423,8 +419,10 @@ abstract final class LiquidMorphPhysics {
 
         final impactDepth =
             0.025 + 0.015 * (travelMag / (travelMag + _impactHalfTravelPx));
-        triggerImpactScale =
-            (1.0 - impactDepth * recoilPulse).clamp(0.92, 1.02);
+        triggerImpactScale = (1.0 - impactDepth * recoilPulse).clamp(
+          0.92,
+          1.02,
+        );
       } else {
         pushDx = 0.0;
         pushDy = 0.0;
@@ -440,8 +438,9 @@ abstract final class LiquidMorphPhysics {
       pushDy = rawValue < 0.0 ? travelDy * rawValue * pushFactor : 0.0;
       triggerPushDx = pushDx;
       triggerPushDy = pushDy;
-      triggerImpactScale =
-          rawValue < 0.0 ? (1.0 + rawValue * 0.35).clamp(0.88, 1.0) : 1.0;
+      triggerImpactScale = rawValue < 0.0
+          ? (1.0 + rawValue * 0.35).clamp(0.88, 1.0)
+          : 1.0;
     }
 
     final double triggerWidthProgress;
@@ -510,17 +509,21 @@ abstract final class LiquidMorphPhysics {
           : 0.0;
     }
 
-    final anchorScale =
-        (1.0 - (clampedValue / _anchorEaseDuration)).clamp(0.0, 1.0);
+    final anchorScale = (1.0 - (clampedValue / _anchorEaseDuration)).clamp(
+      0.0,
+      1.0,
+    );
     final blendAttenuation = computeBlendAttenuation(scaleDelta);
     final separation = (pathT - sizeT).abs();
-    final blend = (separation * _blendMultiplier * blendAttenuation)
-        .clamp(0.0, _maxBlend);
+    final blend = (separation * _blendMultiplier * blendAttenuation).clamp(
+      0.0,
+      _maxBlend,
+    );
     final containerScale = rawValue > 1.0
         ? 1.0 + (rawValue - 1.0) * 0.10
         : rawValue < 0.0
-            ? 1.0 + rawValue * 0.55
-            : 1.0;
+        ? 1.0 + rawValue * 0.55
+        : 1.0;
 
     return LiquidMorphState(
       pathT: pathT,
@@ -688,8 +691,9 @@ class GlassMorphController extends ChangeNotifier {
   void open() {
     final inFlight =
         _animationController.value > 0.001 && !(_isClosing && _hasHandedOff);
-    _openStartProgress =
-        inFlight ? _animationController.value.clamp(0.0, 1.0) : 0.0;
+    _openStartProgress = inFlight
+        ? _animationController.value.clamp(0.0, 1.0)
+        : 0.0;
     _phaseStartTriggerWidth = _currentTriggerWidthProgress().clamp(0.0, 1.0);
     _isClosing = false;
     _hasHandedOff = false;
@@ -697,8 +701,9 @@ class GlassMorphController extends ChangeNotifier {
     _runSpring(
       1.0,
       velocityHint: 0.0,
-      tolerance:
-          _isInstantProfile ? _instantSettleTolerance : _openSettleTolerance,
+      tolerance: _isInstantProfile
+          ? _instantSettleTolerance
+          : _openSettleTolerance,
     );
   }
 
@@ -714,8 +719,9 @@ class GlassMorphController extends ChangeNotifier {
     _runSpring(
       0.0,
       velocityHint: LiquidMorphPhysics.closeVelocityHint,
-      tolerance:
-          _isInstantProfile ? _instantSettleTolerance : _closeSettleTolerance,
+      tolerance: _isInstantProfile
+          ? _instantSettleTolerance
+          : _closeSettleTolerance,
     );
   }
 
@@ -743,27 +749,30 @@ class GlassMorphController extends ChangeNotifier {
     bool? isClosing,
   }) {
     final effectiveClosing = isClosing ?? _isClosing;
-    final settled = !_animationController.isAnimating &&
+    final settled =
+        !_animationController.isAnimating &&
         (effectiveClosing
             ? _animationController.value <= 0.001
             : _animationController.value >= 0.999);
     return LiquidMorphPhysics.compute(
-      rawValue: _animationController.value,
-      finalDx: finalDx,
-      finalDy: finalDy,
-      horizontalOffset: horizontalOffset,
-      verticalOffset: verticalOffset,
-      scaleDelta: scaleDelta,
-      adaptiveDamping: adaptiveDamping,
-      isClosing: effectiveClosing,
-      elapsedSeconds: phaseElapsedSeconds,
-      hasHandedOff: _hasHandedOff,
-      isSettled: settled,
-      disableAnimations: _disableAnimations,
-      phaseStartTriggerWidth: _phaseStartTriggerWidth,
-      closeStartProgress: _closeStartProgress,
-      recoilHalfTravelPx: recoilHalfTravelPx,
-      verticalOnlyRecoil: verticalOnlyRecoil,
+      LiquidMorphInput(
+        rawValue: _animationController.value,
+        finalDx: finalDx,
+        finalDy: finalDy,
+        horizontalOffset: horizontalOffset,
+        verticalOffset: verticalOffset,
+        scaleDelta: scaleDelta,
+        adaptiveDamping: adaptiveDamping,
+        isClosing: effectiveClosing,
+        elapsedSeconds: phaseElapsedSeconds,
+        hasHandedOff: _hasHandedOff,
+        isSettled: settled,
+        disableAnimations: _disableAnimations,
+        phaseStartTriggerWidth: _phaseStartTriggerWidth,
+        closeStartProgress: _closeStartProgress,
+        recoilHalfTravelPx: recoilHalfTravelPx,
+        verticalOnlyRecoil: verticalOnlyRecoil,
+      ),
     );
   }
 
@@ -797,29 +806,54 @@ class GlassMorphController extends ChangeNotifier {
       );
     }
     return switch (speed) {
-      MorphSpeed.slow => _isClosing
-          ? const SpringDescription(mass: 1.0, stiffness: 137.0, damping: 20.2)
-          : const SpringDescription(mass: 1.0, stiffness: 122.0, damping: 16.8),
-      MorphSpeed.normal => _isClosing
-          ? LiquidMorphPhysics.closeSpring
-          : LiquidMorphPhysics.openSpring,
-      MorphSpeed.fast => _isClosing
-          ? const SpringDescription(mass: 1.0, stiffness: 590.0, damping: 41.9)
-          : const SpringDescription(mass: 1.0, stiffness: 527.0, damping: 34.8),
+      MorphSpeed.slow =>
+        _isClosing
+            ? const SpringDescription(
+                mass: 1.0,
+                stiffness: 137.0,
+                damping: 20.2,
+              )
+            : const SpringDescription(
+                mass: 1.0,
+                stiffness: 122.0,
+                damping: 16.8,
+              ),
+      MorphSpeed.normal =>
+        _isClosing
+            ? LiquidMorphPhysics.closeSpring
+            : LiquidMorphPhysics.openSpring,
+      MorphSpeed.fast =>
+        _isClosing
+            ? const SpringDescription(
+                mass: 1.0,
+                stiffness: 590.0,
+                damping: 41.9,
+              )
+            : const SpringDescription(
+                mass: 1.0,
+                stiffness: 527.0,
+                damping: 34.8,
+              ),
       MorphSpeed.instant => const SpringDescription(
-          mass: 1.0,
-          stiffness: 1800.0,
-          damping: 80.0,
-        ),
+        mass: 1.0,
+        stiffness: 1800.0,
+        damping: 80.0,
+      ),
     };
   }
 
-  static const Tolerance _openSettleTolerance =
-      Tolerance(distance: 0.004, velocity: 0.10);
-  static const Tolerance _closeSettleTolerance =
-      Tolerance(distance: 0.0003, velocity: 0.008);
-  static const Tolerance _instantSettleTolerance =
-      Tolerance(distance: 0.002, velocity: 0.05);
+  static const Tolerance _openSettleTolerance = Tolerance(
+    distance: 0.004,
+    velocity: 0.10,
+  );
+  static const Tolerance _closeSettleTolerance = Tolerance(
+    distance: 0.0003,
+    velocity: 0.008,
+  );
+  static const Tolerance _instantSettleTolerance = Tolerance(
+    distance: 0.002,
+    velocity: 0.05,
+  );
   static const double _settledElapsedSeconds = 10.0;
 
   void _runSpring(

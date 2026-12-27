@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../src/book_leaf/book_leaf_chrome.dart';
@@ -97,7 +98,8 @@ class _LiquidGlassVerticalBookLeafRailState
               progress,
             )!;
             final activeCenterY = fineMode ? finePointerCoord : macroCenterY;
-            final continuousShift = (activeIdx - contPage) * (thumbH + dividerH);
+            final continuousShift =
+                (activeIdx - contPage) * (thumbH + dividerH);
 
             const restHandleW = 38.0;
             const restHandleH = 58.0;
@@ -113,30 +115,21 @@ class _LiquidGlassVerticalBookLeafRailState
             final lensH = ui.lerpDouble(restHandleH, expandedLensH, t)!;
             final lensRadius = ui.lerpDouble(restHandleW / 2, 30.0, t)!;
 
-            return Listener(
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: (e) =>
-                  handleScrubPointerDown(e.pointer, e.localPosition.dy),
-              onPointerMove: (e) =>
-                  handleScrubPointerMove(e.pointer, e.localPosition.dy),
-              onPointerUp: (e) =>
-                  handleScrubPointerEnd(e.pointer, e.localPosition.dy),
-              onPointerCancel: (e) => handleScrubPointerEnd(e.pointer, null),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onVerticalDragStart: (_) {},
-                child: SizedBox(
-                  width: railW + 144,
-                  height: railH,
-                  child: BackdropGroup(
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                      if (f > 0.05)
-                        Positioned(
-                          right: railW + ((lensW - railW) / 2) + 10,
-                          top: (activeCenterY - ui.lerpDouble(15.0, 21.0, f)!)
-                              .clamp(8.0, math.max(8.0, railH - 46.0)),
+            final hitWidth = math.max(railW, 44.0);
+
+            return SizedBox(
+              width: railW + 144,
+              height: railH,
+              child: BackdropGroup(
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    if (f > 0.05)
+                      Positioned(
+                        right: railW + ((lensW - railW) / 2) + 10,
+                        top: (activeCenterY - ui.lerpDouble(15.0, 21.0, f)!)
+                            .clamp(8.0, math.max(8.0, railH - 46.0)),
+                        child: IgnorePointer(
                           child: BookLeafCompassPill(
                             width: ui.lerpDouble(96.0, 130.0, f)!,
                             height: ui.lerpDouble(30.0, 42.0, f)!,
@@ -146,76 +139,106 @@ class _LiquidGlassVerticalBookLeafRailState
                             totalPages: widget.totalPages,
                             progress: progress,
                             reversed: false,
-                            glassSettings: BookLeafGlassPresets.barGlass,
-                          ),
-                        ),
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        bottom: 0,
-                        width: railW,
-                        child: BookLeafGlassBarShell(
-                          borderRadius: railRadius,
-                          visibility: vis,
-                          tint: Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0x4A090B10)
-                              : const Color(0x4ADCE0E8),
-                          child: Stack(
-                            children: [
-                              if (restingOpacity > 0.01)
-                                _VerticalRestingLayer(
-                                  railH: railH,
-                                  activeCenterY: activeCenterY,
-                                  restingOpacity: restingOpacity,
-                                ),
-                              if (expandedOpacity > 0.01)
-                                _VerticalExpandedDeck(
-                                  totalPages: widget.totalPages,
-                                  activeIdx: activeIdx,
-                                  activeCenterY: activeCenterY,
-                                  railW: railW,
-                                  railH: railH,
-                                  railRadius: railRadius,
-                                  thumbW: thumbW,
-                                  thumbH: thumbH,
-                                  expandedOpacity: expandedOpacity,
-                                  spreadOut: f,
-                                  continuousShift: continuousShift,
-                                  riffleFrac: frac,
-                                  pagePreviewBuilder: widget.pagePreviewBuilder,
-                                ),
-                            ],
+                            styleSpec: BookLeafGlassPresets.resolveBar(context),
                           ),
                         ),
                       ),
-                      AnimatedPositioned(
-                        duration: pointerActive
-                            ? Duration.zero
-                            : const Duration(milliseconds: 190),
-                        curve: Curves.easeOutCubic,
-                        right: (railW - lensW) / 2,
-                        top: activeCenterY - lensH / 2,
-                        width: lensW,
-                        height: lensH,
-                        child: BookLeafMagnifyingLensShell(
-                          axis: Axis.vertical,
-                          lensRadius: lensRadius,
-                          visibility: vis,
-                          expandedOpacity: expandedOpacity,
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: hitWidth,
+                      child: Listener(
+                        behavior: HitTestBehavior.opaque,
+                        onPointerDown: (e) => handleScrubPointerDown(
+                          e.pointer,
+                          e.localPosition.dy,
+                        ),
+                        onPointerMove: (e) => handleScrubPointerMove(
+                          e.pointer,
+                          e.localPosition.dy,
+                        ),
+                        onPointerUp: (e) => handleScrubPointerEnd(
+                          e.pointer,
+                          e.localPosition.dy,
+                        ),
+                        onPointerCancel: (e) =>
+                            handleScrubPointerEnd(e.pointer, null),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onVerticalDragStart: (_) {},
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: SizedBox(
+                              width: railW,
+                              height: railH,
+                              child: BookLeafGlassBarShell(
+                                borderRadius: railRadius,
+                                visibility: vis,
+                                tint:
+                                    GlassTheme.brightnessOf(context) ==
+                                        Brightness.dark
+                                    ? const Color(0x4A090B10)
+                                    : const Color(0x4ADCE0E8),
+                                child: Stack(
+                                  children: [
+                                    if (restingOpacity > 0.01)
+                                      _VerticalRestingLayer(
+                                        railH: railH,
+                                        activeCenterY: activeCenterY,
+                                        restingOpacity: restingOpacity,
+                                      ),
+                                    if (expandedOpacity > 0.01)
+                                      _VerticalExpandedDeck(
+                                        totalPages: widget.totalPages,
+                                        activeIdx: activeIdx,
+                                        activeCenterY: activeCenterY,
+                                        railW: railW,
+                                        railH: railH,
+                                        railRadius: railRadius,
+                                        thumbW: thumbW,
+                                        thumbH: thumbH,
+                                        expandedOpacity: expandedOpacity,
+                                        spreadOut: f,
+                                        continuousShift: continuousShift,
+                                        riffleFrac: frac,
+                                        pagePreviewBuilder:
+                                            widget.pagePreviewBuilder,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    AnimatedPositioned(
+                      duration: pointerActive
+                          ? Duration.zero
+                          : const Duration(milliseconds: 190),
+                      curve: Curves.easeOutCubic,
+                      right: (railW - lensW) / 2,
+                      top: activeCenterY - lensH / 2,
+                      width: lensW,
+                      height: lensH,
+                      child: BookLeafMagnifyingLensShell(
+                        axis: Axis.vertical,
+                        lensRadius: lensRadius,
+                        visibility: vis,
+                        expandedOpacity: expandedOpacity,
+                        spreadOut: f,
+                        apertureChild: _VerticalLensAperture(
+                          totalPages: widget.totalPages,
+                          apMinP: (lo - 2).clamp(0, widget.totalPages - 1),
+                          apMaxP: (hi + 2).clamp(0, widget.totalPages - 1),
+                          contPage: contPage,
                           spreadOut: f,
-                          apertureChild: _VerticalLensAperture(
-                            totalPages: widget.totalPages,
-                            apMinP: (lo - 2).clamp(0, widget.totalPages - 1),
-                            apMaxP: (hi + 2).clamp(0, widget.totalPages - 1),
-                            contPage: contPage,
-                            spreadOut: f,
-                            pagePreviewBuilder: widget.pagePreviewBuilder,
-                          ),
+                          pagePreviewBuilder: widget.pagePreviewBuilder,
                         ),
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                  ],
                 ),
               ),
             );
@@ -407,10 +430,8 @@ class _VerticalLensAperture extends StatelessWidget {
         final apW = apBox.maxWidth;
         final apH = apBox.maxHeight;
         final stepH = apH + 1.5;
-        final macroSnapped = bookLeafPreviewSnap(contPage).clamp(
-          0.0,
-          (totalPages - 1).toDouble(),
-        );
+        final macroSnapped = bookLeafPreviewSnap(contPage)
+            .clamp(0.0, (totalPages - 1).toDouble());
         final lensPagePos = ui.lerpDouble(macroSnapped, contPage, spreadOut)!;
 
         return Stack(

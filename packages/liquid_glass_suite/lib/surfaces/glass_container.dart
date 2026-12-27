@@ -112,8 +112,12 @@ class GlassContainer extends StatelessWidget {
     final theme = GlassTheme.of(context);
     final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
     final highContrast = GlassTheme.highContrastOf(context);
+    final colors = GlassTheme.colorsOf(context);
 
-    Widget content = child;
+    Widget content = IconTheme.merge(
+      data: IconThemeData(color: colors.labelPrimary),
+      child: child,
+    );
     if (padding != null) {
       content = Padding(padding: padding!, child: content);
     }
@@ -155,13 +159,13 @@ class GlassContainer extends StatelessWidget {
       role: role,
       tintAmount: theme.tintAmount,
       tintOverride: tintColor,
-      reduceTransparency: reduceTransparency,
       highContrast: highContrast,
     );
 
     Widget surface;
     if (effectiveStyle == GlassSurfaceStyle.solid) {
-      final fillColor = tintColor ??
+      final fillColor =
+          tintColor ??
           (isDark ? const Color(0x16FFFFFF) : const Color(0x12000000));
       final borderColor = highContrast
           ? (isDark ? const Color(0x52FFFFFF) : const Color(0x40000000))
@@ -268,11 +272,7 @@ class GlassContainer extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [
-                Color(0x2EFFFFFF),
-                Color(0x00FFFFFF),
-                Color(0x14000000),
-              ],
+              colors: [Color(0x2EFFFFFF), Color(0x00FFFFFF), Color(0x14000000)],
               stops: [0.0, 0.52, 1.0],
             ),
           ),

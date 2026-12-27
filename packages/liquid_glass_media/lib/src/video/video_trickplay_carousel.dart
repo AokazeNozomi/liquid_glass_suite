@@ -1,7 +1,7 @@
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../utils/media_time_format.dart';
+import '../../models/media_time_format.dart';
 
 /// Edge-to-edge Netflix-style trickplay conveyor carousel shown above
 /// [LiquidGlassVideoScrubber] during active scrubbing.
@@ -20,7 +20,7 @@ class VideoTrickplayCarousel extends StatelessWidget {
     required this.sideFrameWidth,
     required this.sideFrameHeight,
     required this.frameGap,
-    required this.glassSettings,
+    required this.styleSpec,
     required this.frameBuilder,
   });
 
@@ -36,7 +36,7 @@ class VideoTrickplayCarousel extends StatelessWidget {
   final double sideFrameWidth;
   final double sideFrameHeight;
   final double frameGap;
-  final LiquidGlassSettings glassSettings;
+  final GlassStyleSpec styleSpec;
   final Widget Function(BuildContext context, double progress) frameBuilder;
 
   @override
@@ -82,7 +82,7 @@ class VideoTrickplayCarousel extends StatelessWidget {
                         height: centerFrameHeight,
                         progress: progress,
                         visAlpha: visAlpha,
-                        glassSettings: glassSettings,
+                        styleSpec: styleSpec,
                         frameBuilder: frameBuilder,
                       ),
                     ),
@@ -183,10 +183,7 @@ class _TrickplaySideRibbon extends StatelessWidget {
               height: h,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(11),
-                border: Border.all(
-                  color: const Color(0x30FFFFFF),
-                  width: 0.65,
-                ),
+                border: Border.all(color: const Color(0x30FFFFFF), width: 0.65),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(10.35),
@@ -220,7 +217,7 @@ class _TrickplayCenterFrame extends StatelessWidget {
     required this.height,
     required this.progress,
     required this.visAlpha,
-    required this.glassSettings,
+    required this.styleSpec,
     required this.frameBuilder,
   });
 
@@ -228,41 +225,57 @@ class _TrickplayCenterFrame extends StatelessWidget {
   final double height;
   final double progress;
   final double visAlpha;
-  final LiquidGlassSettings glassSettings;
+  final GlassStyleSpec styleSpec;
   final Widget Function(BuildContext context, double progress) frameBuilder;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return LiquidGlass.withOwnLayer(
-      shape: const LiquidRoundedSuperellipse(borderRadius: 20),
-      settings: glassSettings,
-      useBackdropGroup: true,
-      appearance: LiquidGlassAppearance.ios27Clear(
-        tint: isDark ? const Color(0x720C0E14) : const Color(0x72E4E8F0),
-        visibility: visAlpha,
-      ),
-      shadows: [
-        BoxShadow(
-          color: Color.fromRGBO(0, 0, 0, (isDark ? 0.58 : 0.28) * visAlpha),
-          blurRadius: 26 * visAlpha,
-          offset: Offset(0, 8 * visAlpha),
+    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    const shape = LiquidRoundedSuperellipse(borderRadius: 20);
+    final frame = Padding(
+      padding: const EdgeInsets.all(5),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: frameBuilder(context, progress),
         ),
-      ],
-      child: Opacity(
+      ),
+    );
+
+    if (reduceTransparency) {
+      return Opacity(
         opacity: visAlpha,
-        child: Padding(
-          padding: const EdgeInsets.all(5),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(15),
-            child: SizedBox(
-              width: width,
-              height: height,
-              child: frameBuilder(context, progress),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: shape.copyWith(
+              side: BorderSide(
+                color: styleSpec.borderColor,
+                width: styleSpec.borderWidth,
+              ),
             ),
+            color: styleSpec.opaqueFillColor,
+            shadows: styleSpec.shadows,
           ),
+          child: frame,
         ),
-      ),
+      );
+    }
+
+    return LiquidGlass.withOwnLayer(
+      shape: shape,
+      settings: styleSpec.settings,
+      useBackdropGroup: true,
+      appearance: styleSpec.appearance.copyWith(visibility: visAlpha),
+      shadows: [
+        for (final s in styleSpec.shadows)
+          s.copyWith(
+            color: s.color.withValues(alpha: s.color.a * visAlpha),
+            blurRadius: s.blurRadius * visAlpha,
+          ),
+      ],
+      child: frame,
     );
   }
 }

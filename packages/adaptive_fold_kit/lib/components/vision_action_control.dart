@@ -2,7 +2,6 @@ import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/glass_icons.dart';
-import '../theme/adaptive_glass_colors.dart';
 
 /// Adaptive bottom-right `44pt` Apple VisionKit control composed directly from
 /// `liquid_glass_suite` ([GlassButtonGroup] / [GlassIconButton]):
@@ -10,7 +9,7 @@ import '../theme/adaptive_glass_colors.dart';
 /// - **Single capability detected**: collapses to a single `44pt` circular
 ///   [GlassIconButton].
 /// - **Both detected**: renders a grouped `[Lasso | Live Text]`
-///   [GlassButtonGroup.icons].
+///   [GlassButtonGroup].
 class VisionActionControl extends StatelessWidget {
   const VisionActionControl({
     super.key,
@@ -41,7 +40,7 @@ class VisionActionControl extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final colors = AdaptiveGlassColors.of(context);
+    final colors = GlassTheme.colorsOf(context);
     final baseFg = clear ? Colors.white : colors.labelPrimary;
     final accent = colors.accent;
 
@@ -49,10 +48,7 @@ class VisionActionControl extends StatelessWidget {
       return GlassIconButton(
         semanticLabel: lassoTooltip,
         useOwnLayer: true,
-        icon: GlassIcon.lasso(
-          size: 17,
-          color: lassoActive ? accent : baseFg,
-        ),
+        icon: GlassIcon.lasso(size: 17, color: lassoActive ? accent : baseFg),
         onPressed: onToggleLasso,
       );
     }
@@ -69,7 +65,7 @@ class VisionActionControl extends StatelessWidget {
       );
     }
 
-    return GlassButtonGroup.icons(
+    return GlassButtonGroup(
       useOwnLayer: true,
       borderRadius: 22,
       iconSize: 18,
@@ -77,10 +73,7 @@ class VisionActionControl extends StatelessWidget {
       items: [
         GlassButtonGroupItem(
           label: lassoTooltip,
-          icon: GlassIcon.lasso(
-            size: 17,
-            color: lassoActive ? accent : baseFg,
-          ),
+          icon: GlassIcon.lasso(size: 17, color: lassoActive ? accent : baseFg),
           onPressed: onToggleLasso,
         ),
         GlassButtonGroupItem(

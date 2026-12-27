@@ -11,6 +11,7 @@ import '../theme/glass_layer.dart';
 import '../theme/glass_presets.dart';
 import '../theme/glass_theme.dart';
 import 'glass_anchored_overlay.dart';
+import 'glass_menu_items.dart';
 import 'glass_morph_overlay.dart';
 
 /// Descriptor for one action inside a [GlassContextMenu].
@@ -43,6 +44,7 @@ class GlassContextMenu extends StatefulWidget {
     super.key,
     required this.child,
     required this.actions,
+    this.previewBuilder,
     this.menuWidth = 216,
     this.onOpen,
     this.onClose,
@@ -50,6 +52,11 @@ class GlassContextMenu extends StatefulWidget {
 
   /// Target widget lifted on long-press or secondary tap.
   final Widget child;
+
+  /// Optional builder for the lifted preview mounted in the root overlay.
+  /// When omitted, [child] is temporarily unmounted from the inline slot while
+  /// lifted so stateful or `GlobalKey` children are never mounted twice.
+  final WidgetBuilder? previewBuilder;
 
   /// Actions shown in the floating glass card.
   final List<GlassContextMenuAction> actions;
@@ -74,6 +81,7 @@ class _GlassContextMenuState extends State<GlassContextMenu>
   late final GlassMorphController _morph = GlassMorphController(vsync: this);
 
   bool _isOpen = false;
+  bool _lifted = false;
   Rect _anchorRect = Rect.zero;
   Rect _menuRect = Rect.zero;
 
@@ -94,12 +102,14 @@ class _GlassContextMenuState extends State<GlassContextMenu>
   void _onMorphTick() {
     if (_morph.isClosing && !_morph.isShowing && _overlay.isAttached) {
       _overlay.remove();
-      if (mounted) setState(() {});
+      if (mounted) {
+        setState(() => _lifted = false);
+      }
     }
   }
 
   void _open({Offset? pointerGlobal}) {
-    if (widget.actions.isEmpty) return;
+    if (widget.actions.isEmpty || _isOpen) return;
     final anchor = GlassAnchoredOverlaySession.measureAnchor(
       context: context,
       triggerKey: _anchorKey,
@@ -128,19 +138,34 @@ class _GlassContextMenuState extends State<GlassContextMenu>
     GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.impactMedium);
     _morph.setDisableAnimations(GlassTheme.reduceMotionOf(context));
     _isOpen = true;
-    _overlay.insert(overlay: anchor.overlay, builder: _buildOverlay);
-    _morph.open();
+    _lifted = true;
     widget.onOpen?.call();
+
+    if (widget.previewBuilder != null) {
+      _overlay.insert(overlay: anchor.overlay, builder: _buildOverlay);
+      _morph.open();
+      if (mounted) setState(() {});
+      return;
+    }
+
+    // Unmount inline widget.child first so GlobalKey/stateful children are
+    // never mounted simultaneously in the inline tree and root overlay.
     if (mounted) setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isOpen || !_lifted || _overlay.isAttached) return;
+      _overlay.insert(overlay: anchor.overlay, builder: _buildOverlay);
+      _morph.open();
+    });
   }
 
   void _close([VoidCallback? after]) {
-    if (!_isOpen && !_overlay.isAttached) return;
+    if (!_isOpen && !_overlay.isAttached && !_lifted) return;
     _isOpen = false;
     _morph.setDisableAnimations(GlassTheme.reduceMotionOf(context));
     _morph.close();
-    if (!_morph.isShowing) {
+    if (!_morph.isShowing || !_overlay.isAttached) {
       _overlay.remove();
+      _lifted = false;
     }
     widget.onClose?.call();
     after?.call();
@@ -159,9 +184,9 @@ class _GlassContextMenuState extends State<GlassContextMenu>
       profile: theme.profile,
       role: GlassSurfaceRole.popover,
       tintAmount: theme.tintAmount,
-      reduceTransparency: reduceTransparency,
       highContrast: highContrast,
     );
+    final colors = GlassTheme.colorsOf(context);
 
     final finalDx = _menuRect.center.dx - _anchorRect.center.dx;
     final finalDy = _menuRect.center.dy - _anchorRect.center.dy;
@@ -172,15 +197,12 @@ class _GlassContextMenuState extends State<GlassContextMenu>
 
     const cardShape = LiquidRoundedSuperellipse(borderRadius: 24);
 
-    return GlassTheme(
-      data: theme,
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): _close,
-        },
-        child: Focus(
-          autofocus: true,
-          child: AnimatedBuilder(
+    final capturedTheme = GlassTheme.capture(context);
+
+    return capturedTheme.wrap(
+      CallbackShortcuts(
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
+        child: AnimatedBuilder(
           animation: _morph,
           builder: (context, _) {
             final t = _morph.value.clamp(0.0, 1.0);
@@ -190,10 +212,9 @@ class _GlassContextMenuState extends State<GlassContextMenu>
               scaleDelta: scaleDelta,
             );
             final scrimSigma = 6.0 * t;
-            final scrimColor = (isDark
-                    ? const Color(0x52000000)
-                    : const Color(0x28000000))
-                .withValues(alpha: (isDark ? 0.32 : 0.16) * t);
+            final scrimColor =
+                (isDark ? const Color(0x52000000) : const Color(0x28000000))
+                    .withValues(alpha: (isDark ? 0.32 : 0.16) * t);
             final previewScale = ui.lerpDouble(1.0, 1.03, t)!;
 
             final cardLeft = ui.lerpDouble(
@@ -223,10 +244,25 @@ class _GlassContextMenuState extends State<GlassContextMenu>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final action in widget.actions)
-                        _ContextActionRow(
-                          action: action,
-                          isDark: isDark,
+                        GlassActionRow(
+                          leading: action.icon != null
+                              ? Padding(
+                                  padding: const EdgeInsets.only(right: 10),
+                                  child: IconTheme.merge(
+                                    data: IconThemeData(
+                                      size: 17,
+                                      color: action.isDestructive
+                                          ? colors.destructive
+                                          : colors.labelPrimary,
+                                    ),
+                                    child: action.icon!,
+                                  ),
+                                )
+                              : null,
+                          isDestructive: action.isDestructive,
+                          borderRadius: 16,
                           onTap: () => _close(action.onPressed),
+                          child: action.child,
                         ),
                     ],
                   ),
@@ -295,7 +331,9 @@ class _GlassContextMenuState extends State<GlassContextMenu>
                       scale: previewScale,
                       child: DefaultTextStyle(
                         style: baseTextStyle,
-                        child: widget.child,
+                        child:
+                            widget.previewBuilder?.call(overlayContext) ??
+                            widget.child,
                       ),
                     ),
                   ),
@@ -316,101 +354,29 @@ class _GlassContextMenuState extends State<GlassContextMenu>
           },
         ),
       ),
-    ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final inlineChild = _lifted
+        ? (widget.previewBuilder != null
+              ? Visibility(
+                  visible: false,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: widget.child,
+                )
+              : SizedBox.fromSize(size: _anchorRect.size))
+        : widget.child;
+
     return GestureDetector(
       key: _anchorKey,
       behavior: HitTestBehavior.opaque,
       onLongPress: _open,
       onSecondaryTapUp: (d) => _open(pointerGlobal: d.globalPosition),
-      child: widget.child,
-    );
-  }
-}
-
-class _ContextActionRow extends StatefulWidget {
-  const _ContextActionRow({
-    required this.action,
-    required this.isDark,
-    required this.onTap,
-  });
-
-  final GlassContextMenuAction action;
-  final bool isDark;
-  final VoidCallback onTap;
-
-  @override
-  State<_ContextActionRow> createState() => _ContextActionRowState();
-}
-
-class _ContextActionRowState extends State<_ContextActionRow> {
-  static const Color _transparent = Color(0x00000000);
-  bool _hovered = false;
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final reduceMotion = GlassTheme.reduceMotionOf(context);
-    final fg = widget.action.isDestructive
-        ? const Color(0xFFFF453A)
-        : (widget.isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B));
-    final bg = _pressed
-        ? (widget.isDark ? const Color(0x28FFFFFF) : const Color(0x18000000))
-        : (_hovered
-            ? (widget.isDark ? const Color(0x18FFFFFF) : const Color(0x0E000000))
-            : _transparent);
-
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
-        child: AnimatedContainer(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 90),
-          constraints: const BoxConstraints(minHeight: 42),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: ShapeDecoration(
-            shape: const RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.all(Radius.circular(16)),
-            ),
-            color: bg,
-          ),
-          child: Row(
-            children: [
-              if (widget.action.icon != null) ...[
-                IconTheme.merge(
-                  data: IconThemeData(size: 17, color: fg),
-                  child: widget.action.icon!,
-                ),
-                const SizedBox(width: 10),
-              ],
-              Expanded(
-                child: DefaultTextStyle.merge(
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: -0.15,
-                    color: fg,
-                    decoration: TextDecoration.none,
-                  ),
-                  child: widget.action.child,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      child: inlineChild,
     );
   }
 }

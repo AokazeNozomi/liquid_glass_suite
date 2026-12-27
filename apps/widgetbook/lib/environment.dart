@@ -71,7 +71,8 @@ class GlassMaterialAddon extends WidgetbookAddon<GlassMaterialSetting> {
 
   @override
   GlassMaterialSetting valueFromQueryGroup(Map<String, String> group) => (
-    profile: valueOf<GlassOpticalProfile>('profile', group) ??
+    profile:
+        valueOf<GlassOpticalProfile>('profile', group) ??
         GlassOpticalProfile.regular,
     tintAmount: valueOf<double>('tintAmount', group) ?? 0.0,
   );
@@ -82,10 +83,8 @@ class GlassMaterialAddon extends WidgetbookAddon<GlassMaterialSetting> {
     Widget child,
     GlassMaterialSetting setting,
   ) => GlassTheme(
-    data: GlassTheme.of(context).copyWith(
-      profile: setting.profile,
-      tintAmount: setting.tintAmount,
-    ),
+    data: GlassTheme.of(context)
+        .copyWith(profile: setting.profile, tintAmount: setting.tintAmount),
     child: child,
   );
 }
@@ -146,47 +145,6 @@ class PreferencesAddon extends WidgetbookAddon<Preferences> {
           child: child,
         ),
       ),
-    );
-  }
-}
-
-/// Exposes the full stage area bounds so [CatalogFullBleed] widgets can opt out
-/// of the centered `800pt` catalog constraint.
-class CatalogStageBounds extends InheritedWidget {
-  const CatalogStageBounds({
-    super.key,
-    required this.constraints,
-    required super.child,
-  });
-
-  final BoxConstraints constraints;
-
-  static BoxConstraints? maybeOf(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<CatalogStageBounds>()
-      ?.constraints;
-
-  @override
-  bool updateShouldNotify(CatalogStageBounds oldWidget) =>
-      constraints != oldWidget.constraints;
-}
-
-/// Expands a full-screen component preview (e.g. tab bars, nav bars, sheets)
-/// to the full catalog stage area instead of the centered `800pt` constraint.
-class CatalogFullBleed extends StatelessWidget {
-  const CatalogFullBleed({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final bounds = CatalogStageBounds.maybeOf(context);
-    if (bounds == null) return child;
-    return OverflowBox(
-      minWidth: bounds.maxWidth,
-      maxWidth: bounds.maxWidth,
-      minHeight: bounds.maxHeight,
-      maxHeight: bounds.maxHeight,
-      child: child,
     );
   }
 }

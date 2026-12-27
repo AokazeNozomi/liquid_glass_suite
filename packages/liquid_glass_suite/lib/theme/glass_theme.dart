@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../feedback/glass_feedback.dart';
+import 'glass_colors.dart';
 import 'glass_presets.dart';
 
 /// Rendering mode for glass surfaces to prevent glass-on-glass stacking.
@@ -155,11 +156,7 @@ class GlassThemeData {
 /// accessibility flags, and semantic feedback to all `liquid_glass_suite`
 /// widgets.
 class GlassTheme extends InheritedWidget {
-  const GlassTheme({
-    super.key,
-    required this.data,
-    required super.child,
-  });
+  const GlassTheme({super.key, required this.data, required super.child});
 
   /// Theme configuration for this subtree.
   final GlassThemeData data;
@@ -215,6 +212,19 @@ class GlassTheme extends InheritedWidget {
     return of(context).feedback;
   }
 
+  /// Resolves semantic Apple Light/Dark colors for this subtree, honoring
+  /// [brightnessOf], [highContrastOf], and [GlassThemeData.accentColor].
+  static GlassColors colorsOf(BuildContext context) {
+    final data = of(context);
+    return GlassColors.forBrightness(
+      brightnessOf(context),
+      accentColor: data.accentColor == GlassColors.dark.accent
+          ? null
+          : data.accentColor,
+      highContrast: highContrastOf(context),
+    );
+  }
+
   /// Base text style for overlay subtrees so text never inherits debug
   /// underlines when mounted directly in an `OverlayEntry` or `PopupRoute`.
   static TextStyle defaultTextStyleOf(BuildContext context, {Color? color}) {
@@ -227,6 +237,78 @@ class GlassTheme extends InheritedWidget {
     );
   }
 
+  /// Captures the fully resolved [GlassThemeData] and [CupertinoThemeData] from
+  /// [context] so root overlays and routes keep scoped brightness and
+  /// accessibility flags.
+  static GlassCapturedTheme capture(BuildContext context) {
+    final brightness = brightnessOf(context);
+    final glassTheme = of(context).copyWith(
+      brightness: brightness,
+      reduceTransparency: reduceTransparencyOf(context),
+      highContrast: highContrastOf(context),
+      reduceMotion: reduceMotionOf(context),
+    );
+    final cupertinoTheme = CupertinoTheme.of(context)
+        .copyWith(brightness: brightness);
+    return GlassCapturedTheme(
+      glassTheme: glassTheme,
+      cupertinoTheme: cupertinoTheme,
+    );
+  }
+
   @override
   bool updateShouldNotify(GlassTheme oldWidget) => data != oldWidget.data;
+}
+
+/// Snapshot of resolved [GlassThemeData] and [CupertinoThemeData] for wrapping
+/// content inserted into a root [Overlay] or [Navigator].
+@immutable
+class GlassCapturedTheme {
+  const GlassCapturedTheme({
+    required this.glassTheme,
+    required this.cupertinoTheme,
+  });
+
+  /// Fully resolved glass theme with concrete brightness and accessibility flags.
+  final GlassThemeData glassTheme;
+
+  /// Fully resolved Cupertino theme matching [glassTheme]'s brightness.
+  final CupertinoThemeData cupertinoTheme;
+
+  /// Convenience getter for the captured brightness.
+  Brightness get brightness => glassTheme.brightness ?? Brightness.light;
+
+  /// Wraps [child] in both the captured [CupertinoTheme] and [GlassTheme].
+  Widget wrap(Widget child) => CupertinoTheme(
+    data: cupertinoTheme,
+    child: GlassTheme(data: glassTheme, child: child),
+  );
+}
+
+/// Lightweight listener-free curved animation view for route transitions and
+/// switchers, avoiding per-frame [CurvedAnimation] status-listener leaks.
+class GlassDirectedCurveAnimation extends Animation<double>
+    with AnimationWithParentMixin<double> {
+  const GlassDirectedCurveAnimation({
+    required this.parent,
+    this.curve = Curves.easeOutCubic,
+    this.reverseCurve = Curves.easeInCubic,
+  });
+
+  @override
+  final Animation<double> parent;
+
+  /// Curve applied when animating forward or completed.
+  final Curve curve;
+
+  /// Curve applied when reversing.
+  final Curve reverseCurve;
+
+  @override
+  double get value {
+    final activeCurve = parent.status == AnimationStatus.reverse
+        ? reverseCurve
+        : curve;
+    return activeCurve.transform(parent.value);
+  }
 }
