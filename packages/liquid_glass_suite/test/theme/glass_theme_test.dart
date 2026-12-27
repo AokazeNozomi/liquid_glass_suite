@@ -374,5 +374,39 @@ void main() {
         await tester.pumpAndSettle();
       },
     );
+
+    testWidgets(
+      'GlassColors.dark uses luminous translucent white labels and GlassContainer overrides Cupertino activeBlue icon color',
+      (tester) async {
+        expect(GlassColors.dark.labelSecondary.r, greaterThan(0.95));
+        expect(GlassColors.dark.labelSecondary.g, greaterThan(0.95));
+        expect(GlassColors.dark.labelSecondary.b, greaterThan(0.95));
+        expect(GlassColors.dark.labelSecondary.a, greaterThanOrEqualTo(0.55));
+        expect(GlassColors.dark.labelTertiary.r, greaterThan(0.95));
+        expect(GlassColors.dark.labelTertiary.g, greaterThan(0.95));
+        expect(GlassColors.dark.labelTertiary.b, greaterThan(0.95));
+        expect(GlassColors.dark.labelTertiary.a, greaterThanOrEqualTo(0.55));
+
+        Color? resolvedIconColor;
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            GlassLayer(
+              fake: true,
+              child: GlassContainer(
+                child: Builder(
+                  builder: (ctx) {
+                    resolvedIconColor = IconTheme.of(ctx).color;
+                    return const Icon(CupertinoIcons.lock);
+                  },
+                ),
+              ),
+            ),
+            rootBrightness: Brightness.dark,
+          ),
+        );
+        expect(resolvedIconColor, equals(GlassColors.dark.labelPrimary));
+        expect(resolvedIconColor, isNot(equals(CupertinoColors.activeBlue)));
+      },
+    );
   });
 }

@@ -44,8 +44,8 @@ class GlassColors {
   /// Canonical Apple dark-mode palette.
   static const GlassColors dark = GlassColors(
     labelPrimary: Color(0xFFF5F5F7),
-    labelSecondary: Color(0xFF9898A0),
-    labelTertiary: Color(0xFF636366),
+    labelSecondary: Color(0xCCFFFFFF),
+    labelTertiary: Color(0x99FFFFFF),
     accent: Color(0xFF0A84FF),
     accentLink: Color(0xFF409CFF),
     destructive: Color(0xFFFF453A),
@@ -63,8 +63,8 @@ class GlassColors {
   /// Canonical Apple light-mode palette.
   static const GlassColors light = GlassColors(
     labelPrimary: Color(0xFF1C1C1E),
-    labelSecondary: Color(0xFF6E6E73),
-    labelTertiary: Color(0xFF8E8E93),
+    labelSecondary: Color(0xB81C1C1E),
+    labelTertiary: Color(0x8A1C1C1E),
     accent: Color(0xFF007AFF),
     accentLink: Color(0xFF007AFF),
     destructive: Color(0xFFFF3B30),
@@ -90,6 +90,12 @@ class GlassColors {
     final base = isDark ? dark : light;
     if (accentColor == null && !highContrast) return base;
     return base.copyWith(
+      labelSecondary: highContrast
+          ? (isDark ? const Color(0xEBFFFFFF) : const Color(0xE01C1C1E))
+          : null,
+      labelTertiary: highContrast
+          ? (isDark ? const Color(0xCCFFFFFF) : const Color(0xB81C1C1E))
+          : null,
       accent: accentColor,
       accentLink: accentColor,
       cardBorder: highContrast

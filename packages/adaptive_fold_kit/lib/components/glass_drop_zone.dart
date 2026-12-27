@@ -20,6 +20,7 @@ class GlassDropZone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GlassTheme.colorsOf(context);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
 
     return GlassContainer(
       shape: const LiquidRoundedSuperellipse(borderRadius: 32),
@@ -36,11 +37,20 @@ class GlassDropZone extends StatelessWidget {
                 height: 58,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: colors.accent.withValues(
-                    alpha: isDragHovering ? 0.22 : 0.14,
+                  color: isDark
+                      ? (isDragHovering
+                            ? colors.accent.withValues(alpha: 0.34)
+                            : const Color(0x24FFFFFF))
+                      : colors.accent.withValues(
+                          alpha: isDragHovering ? 0.24 : 0.14,
+                        ),
+                ),
+                child: Center(
+                  child: IconTheme.merge(
+                    data: IconThemeData(color: colors.labelPrimary, size: 26),
+                    child: icon,
                   ),
                 ),
-                child: Center(child: icon),
               ),
               const SizedBox(height: 14),
               Text(

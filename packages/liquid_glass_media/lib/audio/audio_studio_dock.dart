@@ -45,7 +45,11 @@ class AudioStudioCrystalDock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GlassTheme.colorsOf(context);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final labelSecondary = colors.labelSecondary;
+    final timeShadows = isDark
+        ? const [Shadow(color: Color(0x66000000), blurRadius: 6)]
+        : null;
     final p = progress.clamp(0.0, 1.0);
     final elapsed = (durationSeconds * p).round();
     final remaining = math.max(0, durationSeconds - elapsed);
@@ -73,18 +77,20 @@ class AudioStudioCrystalDock extends StatelessWidget {
                 Text(
                   MediaTimeFormat.format(elapsed),
                   style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                     color: labelSecondary,
+                    shadows: timeShadows,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
                 Text(
                   '-${MediaTimeFormat.format(remaining)}',
                   style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                     color: labelSecondary,
+                    shadows: timeShadows,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),

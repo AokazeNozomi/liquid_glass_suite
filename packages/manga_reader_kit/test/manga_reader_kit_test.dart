@@ -702,4 +702,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(exported, isTrue);
   });
+
+  testWidgets(
+    'TabletopReaderDeck renders chapter rows in GlassContainer with legible dark-mode page count',
+    (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          Scaffold(
+            body: TabletopReaderDeck(
+              chapters: const [
+                ComicChapter(
+                  id: 'c1',
+                  title: 'Chapter One',
+                  startPageIndex: 0,
+                  pageCount: 12,
+                ),
+              ],
+              bookmarks: const [],
+              pageCount: 12,
+              currentPage: 0,
+              onJumpToPage: (_) {},
+              pageThumbBuilder: (_, i) => Text('p$i'),
+            ),
+          ),
+          dark: true,
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.ancestor(
+          of: find.text('Chapter One'),
+          matching: find.byType(GlassContainer),
+        ),
+        findsOneWidget,
+      );
+      final pageCountText = tester.widget<Text>(find.text('12p'));
+      expect(pageCountText.style?.color, equals(GlassColors.dark.labelPrimary));
+      expect(
+        pageCountText.style?.color,
+        isNot(equals(GlassColors.dark.accent)),
+      );
+    },
+  );
 }

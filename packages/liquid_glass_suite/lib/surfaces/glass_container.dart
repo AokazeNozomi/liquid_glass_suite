@@ -112,8 +112,12 @@ class GlassContainer extends StatelessWidget {
     final theme = GlassTheme.of(context);
     final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
     final highContrast = GlassTheme.highContrastOf(context);
+    final colors = GlassTheme.colorsOf(context);
 
-    Widget content = child;
+    Widget content = IconTheme.merge(
+      data: IconThemeData(color: colors.labelPrimary),
+      child: child,
+    );
     if (padding != null) {
       content = Padding(padding: padding!, child: content);
     }

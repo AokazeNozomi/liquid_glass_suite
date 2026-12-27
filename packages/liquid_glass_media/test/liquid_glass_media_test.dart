@@ -388,4 +388,36 @@ void main() {
       expect(find.byType(LiquidGlass), findsNothing);
     },
   );
+
+  testWidgets(
+    'MediaSplitDeck renders clip tiles with GlassContainer inside GlassLayer',
+    (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          const MediaSplitDeck(
+            clips: [
+              MediaClipBookmark(
+                id: 'c1',
+                title: 'Glass Tile Clip',
+                startSeconds: 0,
+                endSeconds: 10,
+              ),
+            ],
+            cues: [],
+            currentSeconds: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      final tileGlass = find.ancestor(
+        of: find.text('Glass Tile Clip'),
+        matching: find.byType(GlassContainer),
+      );
+      expect(tileGlass, findsOneWidget);
+      expect(
+        find.ancestor(of: tileGlass, matching: find.byType(GlassLayer)),
+        findsOneWidget,
+      );
+    },
+  );
 }

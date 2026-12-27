@@ -36,7 +36,12 @@ class GlassEmptyState extends StatelessWidget {
           child: GlassContainer(
             shape: const LiquidOval(),
             useOwnLayer: true,
-            child: Center(child: emblem),
+            child: Center(
+              child: IconTheme.merge(
+                data: IconThemeData(color: colors.labelPrimary, size: 30),
+                child: emblem,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 18),

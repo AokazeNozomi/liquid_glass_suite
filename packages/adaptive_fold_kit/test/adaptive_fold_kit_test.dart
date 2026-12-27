@@ -628,4 +628,57 @@ void main() {
       expect(find.text('Prompt'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'GlassDropZone, GlassEmptyState, and GlassIcon use labelPrimary under Cupertino dark theme',
+    (tester) async {
+      Color? dropIconColor;
+      Color? emptyIconColor;
+      await tester.pumpWidget(
+        CupertinoApp(
+          theme: const CupertinoThemeData(brightness: Brightness.dark),
+          home: GlassTheme(
+            data: const GlassThemeData(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GlassDropZone(
+                  title: 'Drop',
+                  icon: Builder(
+                    builder: (ctx) {
+                      dropIconColor = IconTheme.of(ctx).color;
+                      return const Icon(CupertinoIcons.cloud_upload);
+                    },
+                  ),
+                ),
+                GlassEmptyState(
+                  title: 'Empty',
+                  emblem: Builder(
+                    builder: (ctx) {
+                      emptyIconColor = IconTheme.of(ctx).color;
+                      return const Icon(CupertinoIcons.folder);
+                    },
+                  ),
+                ),
+                GlassIcon.sidebarLeft(),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(dropIconColor, equals(GlassColors.dark.labelPrimary));
+      expect(dropIconColor, isNot(equals(CupertinoColors.activeBlue)));
+      expect(emptyIconColor, equals(GlassColors.dark.labelPrimary));
+      expect(emptyIconColor, isNot(equals(CupertinoColors.activeBlue)));
+      final sidebarIcon = tester.widget<Icon>(
+        find.descendant(
+          of: find.byType(GlassIcon),
+          matching: find.byType(Icon),
+        ),
+      );
+      expect(sidebarIcon.color, equals(GlassColors.dark.labelPrimary));
+      expect(sidebarIcon.color, isNot(equals(CupertinoColors.activeBlue)));
+    },
+  );
 }

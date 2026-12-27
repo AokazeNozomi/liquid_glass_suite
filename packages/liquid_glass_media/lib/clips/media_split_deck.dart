@@ -127,10 +127,9 @@ class _ClipsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GlassTheme.colorsOf(context);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final labelPrimary = colors.labelPrimary;
     final labelSecondary = colors.labelSecondary;
-    final cardFill = colors.cardFill;
-    final cardBorder = colors.cardBorder;
     final trackFill = colors.trackFill;
     final accent = colors.accent;
 
@@ -142,92 +141,104 @@ class _ClipsTab extends StatelessWidget {
         ),
       );
     }
-    return ListView.separated(
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.zero,
-      itemCount: clips.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (_, index) {
-        final clip = clips[index];
-        final selected = clip.id == selectedClipId;
-        return Semantics(
-          button: onSelectClip != null,
-          selected: selected,
-          label: '${clip.title}, ${clip.formattedRange()}',
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onSelectClip != null ? () => onSelectClip!(clip) : null,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              decoration: BoxDecoration(
-                color: selected ? accent.withValues(alpha: 0.2) : cardFill,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: selected ? accent.withValues(alpha: 0.55) : cardBorder,
-                  width: 0.75,
+    return GlassLayer(
+      child: ListView.separated(
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.zero,
+        itemCount: clips.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        itemBuilder: (_, index) {
+          final clip = clips[index];
+          final selected = clip.id == selectedClipId;
+          return Semantics(
+            button: onSelectClip != null,
+            selected: selected,
+            label: '${clip.title}, ${clip.formattedRange()}',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onSelectClip != null ? () => onSelectClip!(clip) : null,
+              child: GlassContainer(
+                shape: const LiquidRoundedSuperellipse(borderRadius: 18),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
                 ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          clip.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.15,
-                            color: labelPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          clip.formattedRange(),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: selected ? accent : labelSecondary,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (clip.isRange && onToggleLoopClip != null)
-                    Semantics(
-                      button: true,
-                      selected: clip.isLooping,
-                      label: clip.isLooping ? 'Disable loop' : 'Loop clip',
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => onToggleLoopClip!(clip),
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: clip.isLooping
-                                ? accent.withValues(alpha: 0.22)
-                                : trackFill,
-                          ),
-                          alignment: Alignment.center,
-                          child: Icon(
-                            Icons.repeat_rounded,
-                            size: 16,
-                            color: clip.isLooping ? accent : labelSecondary,
-                          ),
+                tintColor: selected
+                    ? accent.withValues(alpha: isDark ? 0.36 : 0.24)
+                    : null,
+                child: InheritedGlassSurfaceStyle(
+                  surfaceStyle: GlassSurfaceStyle.solid,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              clip.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.15,
+                                color: labelPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              clip.formattedRange(),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: selected
+                                    ? (isDark ? labelPrimary : accent)
+                                    : labelSecondary,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                ],
+                      if (clip.isRange && onToggleLoopClip != null)
+                        Semantics(
+                          button: true,
+                          selected: clip.isLooping,
+                          label: clip.isLooping ? 'Disable loop' : 'Loop clip',
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => onToggleLoopClip!(clip),
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: clip.isLooping
+                                    ? accent.withValues(
+                                        alpha: isDark ? 0.36 : 0.22,
+                                      )
+                                    : trackFill,
+                              ),
+                              alignment: Alignment.center,
+                              child: Icon(
+                                Icons.repeat_rounded,
+                                size: 16,
+                                color: clip.isLooping
+                                    ? (isDark ? labelPrimary : accent)
+                                    : labelSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
@@ -246,10 +257,9 @@ class _TranscriptTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GlassTheme.colorsOf(context);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final labelPrimary = colors.labelPrimary;
     final labelSecondary = colors.labelSecondary;
-    final cardFill = colors.cardFill;
-    final cardBorder = colors.cardBorder;
     final accent = colors.accent;
 
     if (cues.isEmpty) {
@@ -260,55 +270,64 @@ class _TranscriptTab extends StatelessWidget {
         ),
       );
     }
-    return ListView.separated(
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.zero,
-      itemCount: cues.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 6),
-      itemBuilder: (_, index) {
-        final cue = cues[index];
-        final active = cue.containsTime(currentSeconds);
-        return Semantics(
-          button: onTapCue != null,
-          selected: active,
-          label: cue.primaryText,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTapCue != null ? () => onTapCue!(cue) : null,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-              decoration: BoxDecoration(
-                color: active ? accent.withValues(alpha: 0.2) : cardFill,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: active ? accent.withValues(alpha: 0.55) : cardBorder,
-                  width: 0.7,
+    return GlassLayer(
+      child: ListView.separated(
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.zero,
+        itemCount: cues.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 6),
+        itemBuilder: (_, index) {
+          final cue = cues[index];
+          final active = cue.containsTime(currentSeconds);
+          return Semantics(
+            button: onTapCue != null,
+            selected: active,
+            label: cue.primaryText,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTapCue != null ? () => onTapCue!(cue) : null,
+              child: GlassContainer(
+                shape: const LiquidRoundedSuperellipse(borderRadius: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 10,
+                ),
+                tintColor: active
+                    ? accent.withValues(alpha: isDark ? 0.36 : 0.24)
+                    : null,
+                child: InheritedGlassSurfaceStyle(
+                  surfaceStyle: GlassSurfaceStyle.solid,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        cue.primaryText,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: active
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: labelPrimary,
+                        ),
+                      ),
+                      if (cue.secondaryText != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          cue.secondaryText!,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: labelSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    cue.primaryText,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                      color: labelPrimary,
-                    ),
-                  ),
-                  if (cue.secondaryText != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      cue.secondaryText!,
-                      style: TextStyle(fontSize: 12.5, color: labelSecondary),
-                    ),
-                  ],
-                ],
-              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

@@ -509,10 +509,7 @@ class GlassIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GlassTheme.colorsOf(context);
     final resolvedColor =
-        color ??
-        (mutedDefault
-            ? colors.labelSecondary
-            : (IconTheme.of(context).color ?? colors.labelPrimary));
+        color ?? (mutedDefault ? colors.labelSecondary : colors.labelPrimary);
 
     final Widget glyph = iconData != null
         ? Icon(iconData!, size: size, color: resolvedColor)
