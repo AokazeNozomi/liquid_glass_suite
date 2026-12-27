@@ -158,6 +158,15 @@ final directories = <_widgetbook.WidgetbookNode>[
           ),
         ],
       ),
+      _widgetbook.WidgetbookComponent(
+        name: 'ZoomableMediaViewport',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Viewport',
+            builder: _glass_catalog_adaptive.viewport,
+          ),
+        ],
+      ),
     ],
   ),
   _widgetbook.WidgetbookFolder(
@@ -340,6 +349,15 @@ final directories = <_widgetbook.WidgetbookNode>[
     name: 'Media',
     children: [
       _widgetbook.WidgetbookComponent(
+        name: 'AudioMiniPlayerBar',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Mini player',
+            builder: _glass_catalog_media.miniPlayer,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'AudioStudioCrystalDock',
         useCases: [
           _widgetbook.WidgetbookUseCase(
@@ -387,6 +405,10 @@ final directories = <_widgetbook.WidgetbookNode>[
       _widgetbook.WidgetbookComponent(
         name: 'MediaActionPlatter',
         useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Extended tools',
+            builder: _glass_catalog_media.extendedTools,
+          ),
           _widgetbook.WidgetbookUseCase(
             name: 'Playback tools',
             builder: _glass_catalog_media.tools,

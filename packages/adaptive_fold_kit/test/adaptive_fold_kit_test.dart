@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:adaptive_fold_kit/adaptive_fold_kit.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
@@ -681,4 +682,277 @@ void main() {
       expect(sidebarIcon.color, isNot(equals(CupertinoColors.activeBlue)));
     },
   );
+
+  testWidgets(
+    'ZoomableMediaViewport supports controller zoom, zoom callbacks, and interaction active state',
+    (tester) async {
+      final ctrl = ZoomableMediaViewportController();
+      addTearDown(ctrl.dispose);
+      final zoomChanges = <bool>[];
+      final activeChanges = <bool>[];
+
+      await tester.pumpWidget(
+        GlassTheme(
+          data: const GlassThemeData(),
+          child: MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 400,
+                height: 600,
+                child: ZoomableMediaViewport(
+                  controller: ctrl,
+                  onZoomChanged: zoomChanges.add,
+                  onInteractionActiveChanged: activeChanges.add,
+                  child: const Center(child: Text('Media')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(ctrl.isZoomed, isFalse);
+      ctrl.zoomIn();
+      await tester.pumpAndSettle();
+      expect(ctrl.scale, closeTo(1.5, 0.01));
+      expect(ctrl.isZoomed, isTrue);
+      expect(zoomChanges, [true]);
+      expect(activeChanges.first, isTrue);
+
+      ctrl.zoomOut();
+      await tester.pumpAndSettle();
+      expect(ctrl.scale, closeTo(1.0, 0.01));
+      expect(ctrl.isZoomed, isFalse);
+      expect(zoomChanges, [true, false]);
+      expect(activeChanges.last, isFalse);
+
+      ctrl.zoomTo(3.0);
+      await tester.pumpAndSettle();
+      expect(ctrl.scale, closeTo(3.0, 0.01));
+      ctrl.resetZoom();
+      await tester.pumpAndSettle();
+      expect(ctrl.scale, closeTo(1.0, 0.01));
+      expect(ctrl.isZoomed, isFalse);
+    },
+  );
+
+  testWidgets(
+    'ZoomableMediaViewport double-tap zooms 1x<->2.5x and allows click-drag panning when zoomed',
+    (tester) async {
+      final ctrl = ZoomableMediaViewportController();
+      addTearDown(ctrl.dispose);
+
+      await tester.pumpWidget(
+        GlassTheme(
+          data: const GlassThemeData(),
+          child: MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 400,
+                height: 400,
+                child: ZoomableMediaViewport(
+                  controller: ctrl,
+                  child: const SizedBox.expand(child: Text('Canvas')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Double-tap near top-left focal point -> 2.5x
+      await tester.tapAt(const Offset(100, 100));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(const Offset(100, 100));
+      await tester.pumpAndSettle();
+      expect(ctrl.scale, closeTo(2.5, 0.01));
+      expect(ctrl.isZoomed, isTrue);
+
+      final beforePan = ctrl.transformationController.value.getTranslation();
+      await tester.dragFrom(const Offset(200, 200), const Offset(-60, -40));
+      await tester.pumpAndSettle();
+      final afterPan = ctrl.transformationController.value.getTranslation();
+      expect(afterPan.x, lessThan(beforePan.x));
+      expect(afterPan.y, lessThan(beforePan.y));
+
+      // Double-tap again -> resets to 1.0x
+      await tester.tapAt(const Offset(200, 200));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(const Offset(200, 200));
+      await tester.pumpAndSettle();
+      expect(ctrl.scale, closeTo(1.0, 0.01));
+      expect(ctrl.isZoomed, isFalse);
+    },
+  );
+
+  testWidgets(
+    'ZoomableMediaViewport handles trackpad pan-zoom pinch and Cmd/Ctrl+Scroll',
+    (tester) async {
+      final ctrl = ZoomableMediaViewportController();
+      addTearDown(ctrl.dispose);
+
+      await tester.pumpWidget(
+        GlassTheme(
+          data: const GlassThemeData(),
+          child: MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 400,
+                height: 400,
+                child: ZoomableMediaViewport(
+                  controller: ctrl,
+                  child: const SizedBox.expand(child: Text('Trackpad')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final center = tester.getCenter(find.text('Trackpad'));
+      // Plain scroll without Cmd/Ctrl does not zoom.
+      tester.binding.handlePointerEvent(
+        PointerScrollEvent(
+          position: center,
+          scrollDelta: const Offset(0, -120),
+        ),
+      );
+      await tester.pump();
+      expect(ctrl.scale, closeTo(1.0, 0.01));
+
+      // Ctrl + Scroll zooms in around focal point.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      tester.binding.handlePointerEvent(
+        PointerScrollEvent(
+          position: center,
+          scrollDelta: const Offset(0, -180),
+        ),
+      );
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+      expect(ctrl.scale, greaterThan(1.5));
+
+      // Reset and exercise trackpad pinch.
+      ctrl.resetZoom(animate: false);
+      await tester.pump();
+      tester.binding.handlePointerEvent(
+        PointerPanZoomStartEvent(position: center, pointer: 91),
+      );
+      tester.binding.handlePointerEvent(
+        PointerPanZoomUpdateEvent(position: center, pointer: 91, scale: 2.0),
+      );
+      tester.binding.handlePointerEvent(
+        PointerPanZoomEndEvent(position: center, pointer: 91),
+      );
+      await tester.pumpAndSettle();
+      expect(ctrl.scale, closeTo(2.0, 0.01));
+    },
+  );
+
+  testWidgets(
+    'ZoomableMediaViewport vertical dismiss fires only at 1x and PageView swipes cleanly at 1x',
+    (tester) async {
+      final ctrl = ZoomableMediaViewportController();
+      addTearDown(ctrl.dispose);
+      var dismissUpdates = 0;
+      var dismissEnds = 0;
+      var isZoomed = false;
+
+      await tester.pumpWidget(
+        GlassTheme(
+          data: const GlassThemeData(),
+          child: MaterialApp(
+            home: Scaffold(
+              body: StatefulBuilder(
+                builder: (_, setState) => SizedBox(
+                  width: 400,
+                  height: 500,
+                  child: PageView(
+                    physics: isZoomed
+                        ? const NeverScrollableScrollPhysics()
+                        : const BouncingScrollPhysics(),
+                    children: [
+                      ZoomableMediaViewport(
+                        controller: ctrl,
+                        enableVerticalDismiss: true,
+                        onZoomChanged: (z) => setState(() => isZoomed = z),
+                        onDismissDragUpdate: (_) => dismissUpdates++,
+                        onDismissDragEnd: (_) => dismissEnds++,
+                        child: const Center(child: Text('Page 0')),
+                      ),
+                      const Center(child: Text('Page 1')),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Vertical dismiss fires at 1.0x.
+      await tester.drag(find.text('Page 0'), const Offset(0, 120));
+      await tester.pumpAndSettle();
+      expect(dismissUpdates, greaterThan(0));
+      expect(dismissEnds, 1);
+
+      // Zoom in -> vertical drag pans instead of dismissing.
+      dismissUpdates = 0;
+      dismissEnds = 0;
+      ctrl.zoomTo(2.5, animate: false);
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('Page 0'), const Offset(0, 120));
+      await tester.pumpAndSettle();
+      expect(dismissUpdates, 0);
+      expect(dismissEnds, 0);
+
+      // Reset -> horizontal swipe turns PageView to Page 1.
+      ctrl.resetZoom(animate: false);
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('Page 0'), const Offset(-320, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 1'), findsOneWidget);
+    },
+  );
+
+  testWidgets('ZoomableMediaViewport respects shouldHandleDoubleTap filter', (
+    tester,
+  ) async {
+    final ctrl = ZoomableMediaViewportController();
+    addTearDown(ctrl.dispose);
+
+    await tester.pumpWidget(
+      GlassTheme(
+        data: const GlassThemeData(),
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 400,
+              height: 400,
+              child: ZoomableMediaViewport(
+                controller: ctrl,
+                shouldHandleDoubleTap: (pos, size) =>
+                    pos.dx >= size.width * 0.3 && pos.dx <= size.width * 0.7,
+                child: const SizedBox.expand(child: Text('Filtered')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // Edge double-tap is ignored by filter.
+    await tester.tapAt(const Offset(40, 200));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(const Offset(40, 200));
+    await tester.pumpAndSettle();
+    expect(ctrl.isZoomed, isFalse);
+
+    // Center double-tap zooms to 2.5x.
+    await tester.tapAt(const Offset(200, 200));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(const Offset(200, 200));
+    await tester.pumpAndSettle();
+    expect(ctrl.scale, closeTo(2.5, 0.01));
+  });
 }

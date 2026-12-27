@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:adaptive_fold_kit/adaptive_fold_kit.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:manga_reader_kit/manga_reader_kit.dart';
@@ -824,6 +823,299 @@ void main() {
         ),
         findsNothing,
       );
+    },
+  );
+
+  testWidgets(
+    'AdaptiveMangaReader uses finger-tracking PageView for slide mode and locks physics when zoomed',
+    (tester) async {
+      final settingsCtrl = ReaderSettingsController(
+        const ReaderSettings(
+          direction: ReadingDirection.rtl,
+          layoutMode: PageLayoutMode.singlePage,
+          pageTurn: ReaderPageTurn.slide,
+        ),
+      );
+      final zoomCtrl = ZoomableMediaViewportController();
+      addTearDown(settingsCtrl.dispose);
+      addTearDown(zoomCtrl.dispose);
+
+      final interactionStates = <bool>[];
+      final source = MemoryComicPageSource(
+        title: 'Swipe Manga',
+        pages: const [
+          ComicPageMeta(index: 0, label: '1', width: 800, height: 1200),
+          ComicPageMeta(index: 1, label: '2', width: 800, height: 1200),
+          ComicPageMeta(index: 2, label: '3', width: 800, height: 1200),
+        ],
+        pageWidgetBuilder: (_, idx) => Center(child: Text('Swipe $idx')),
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          AdaptiveMangaReader(
+            source: source,
+            settingsController: settingsCtrl,
+            zoomController: zoomCtrl,
+            onPageInteractionActiveChanged: interactionStates.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      var pageView = tester.widget<PageView>(find.byType(PageView));
+      expect(pageView.reverse, isTrue);
+      expect(pageView.physics, isA<BouncingScrollPhysics>());
+
+      // RTL: drag right advances to next page.
+      await tester.drag(find.text('Swipe 0'), const Offset(500, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Swipe 1'), findsOneWidget);
+
+      // Zoom in -> PageView physics lock & interaction callback reports active.
+      zoomCtrl.zoomIn();
+      await tester.pumpAndSettle();
+      pageView = tester.widget<PageView>(find.byType(PageView));
+      expect(pageView.physics, isA<NeverScrollableScrollPhysics>());
+      expect(interactionStates, contains(true));
+
+      // Reset zoom -> unlocks PageView physics & interaction settles false.
+      zoomCtrl.resetZoom();
+      await tester.pumpAndSettle();
+      pageView = tester.widget<PageView>(find.byType(PageView));
+      expect(pageView.physics, isA<BouncingScrollPhysics>());
+      expect(interactionStates.last, isFalse);
+
+      // LTR reverses PageView direction cleanly.
+      settingsCtrl.setDirection(ReadingDirection.ltr);
+      await tester.pumpAndSettle();
+      pageView = tester.widget<PageView>(find.byType(PageView));
+      expect(pageView.reverse, isFalse);
+    },
+  );
+
+  testWidgets(
+    'AdaptiveMangaReader fade mode transitions directionally and ignores errors',
+    (tester) async {
+      final settingsCtrl = ReaderSettingsController(
+        const ReaderSettings(
+          direction: ReadingDirection.ltr,
+          layoutMode: PageLayoutMode.singlePage,
+          pageTurn: ReaderPageTurn.fade,
+        ),
+      );
+      addTearDown(settingsCtrl.dispose);
+
+      final source = MemoryComicPageSource(
+        title: 'Fade Comic',
+        pages: const [
+          ComicPageMeta(index: 0, label: '1', width: 800, height: 1200),
+          ComicPageMeta(index: 1, label: '2', width: 800, height: 1200),
+        ],
+        pageWidgetBuilder: (_, idx) => Center(child: Text('Fade $idx')),
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          AdaptiveMangaReader(source: source, settingsController: settingsCtrl),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Fade 0'), findsOneWidget);
+      expect(find.byType(AnimatedSwitcher), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.pumpAndSettle();
+      expect(find.text('Fade 1'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.pumpAndSettle();
+      expect(find.text('Fade 0'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'ComicPageSource dynamic pageDimensionsListenable updates spreads and buildThumbnailWidget is used',
+    (tester) async {
+      final dims = ValueNotifier<Map<int, Size>>(const {});
+      addTearDown(dims.dispose);
+      final settingsCtrl = ReaderSettingsController(
+        const ReaderSettings(
+          direction: ReadingDirection.ltr,
+          layoutMode: PageLayoutMode.doublePage,
+          separateCover: true,
+          pageTurn: ReaderPageTurn.instant,
+        ),
+      );
+      addTearDown(settingsCtrl.dispose);
+
+      final thumbCalls = <int>[];
+      final source = MemoryComicPageSource(
+        title: 'Dynamic CBZ',
+        pageDimensionsListenable: dims,
+        pages: const [
+          ComicPageMeta(index: 0, label: 'Cover'),
+          ComicPageMeta(index: 1, label: 'P2'),
+          ComicPageMeta(index: 2, label: 'P3'),
+        ],
+        pageWidgetBuilder: (_, idx) => Center(child: Text('Full $idx')),
+        thumbnailWidgetBuilder: (_, idx) {
+          thumbCalls.add(idx);
+          return Center(child: Text('Thumb $idx'));
+        },
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          AdaptiveMangaReader(
+            source: source,
+            settingsController: settingsCtrl,
+            postureOverride: const FoldPostureGeometry(
+              posture: FoldPosture.tabletop,
+              hingeBounds: Rect.fromLTWH(0, 300, 800, 16),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Switch TabletopReaderDeck to Pages tab to verify thumbnail builder.
+      await tester.tap(find.text('Pages'));
+      await tester.pumpAndSettle();
+      expect(thumbCalls, isNotEmpty);
+      expect(find.text('Thumb 0'), findsWidgets);
+
+      // Jump to page 1 (initially paired with page 2 in double-page mode).
+      await tester.tap(find.text('Thumb 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Full 1'), findsOneWidget);
+      expect(find.text('Full 2'), findsOneWidget);
+
+      // Dynamically sniff page 1 as a wide landscape spread -> isolates page 1.
+      dims.value = const {1: Size(2400, 1200)};
+      await tester.pumpAndSettle();
+      expect(find.text('Full 1'), findsOneWidget);
+      expect(find.text('Full 2'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'AdaptiveMangaReader keyboard shortcuts handle RTL/LTR arrows, Space/PageUp/Down, Home/End, B, D, +/-/0, and Escape',
+    (tester) async {
+      final settingsCtrl = ReaderSettingsController(
+        const ReaderSettings(
+          direction: ReadingDirection.rtl,
+          layoutMode: PageLayoutMode.singlePage,
+          pageTurn: ReaderPageTurn.instant,
+        ),
+      );
+      final zoomCtrl = ZoomableMediaViewportController();
+      addTearDown(settingsCtrl.dispose);
+      addTearDown(zoomCtrl.dispose);
+
+      final bookmarkedPages = <int>[];
+      var closed = false;
+      final source = MemoryComicPageSource(
+        title: 'Keyboard Reader',
+        pages: const [
+          ComicPageMeta(index: 0, label: '1', width: 800, height: 1200),
+          ComicPageMeta(index: 1, label: '2', width: 800, height: 1200),
+          ComicPageMeta(index: 2, label: '3', width: 800, height: 1200),
+          ComicPageMeta(index: 3, label: '4', width: 800, height: 1200),
+        ],
+        pageWidgetBuilder: (_, idx) => Center(child: Text('KeyPage $idx')),
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          AdaptiveMangaReader(
+            source: source,
+            settingsController: settingsCtrl,
+            zoomController: zoomCtrl,
+            onToggleBookmark: bookmarkedPages.add,
+            onClose: () => closed = true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('KeyPage 0'), findsOneWidget);
+
+      // RTL ArrowLeft advances; ArrowRight goes back.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('KeyPage 1'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(find.text('KeyPage 0'), findsOneWidget);
+
+      // Space, PageDown, PageUp, End, Home.
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(find.text('KeyPage 1'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await tester.pumpAndSettle();
+      expect(find.text('KeyPage 2'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+      await tester.pumpAndSettle();
+      expect(find.text('KeyPage 1'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pumpAndSettle();
+      expect(find.text('KeyPage 3'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.pumpAndSettle();
+      expect(find.text('KeyPage 0'), findsOneWidget);
+
+      // B toggles bookmark; D toggles layout mode.
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+      await tester.pumpAndSettle();
+      expect(bookmarkedPages, [0]);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
+      await tester.pumpAndSettle();
+      expect(settingsCtrl.value.layoutMode, PageLayoutMode.doublePage);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
+      await tester.pumpAndSettle();
+      expect(settingsCtrl.value.layoutMode, PageLayoutMode.singlePage);
+
+      // Zoom shortcuts: +, -, 0.
+      await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+      await tester.pumpAndSettle();
+      expect(zoomCtrl.isZoomed, isTrue);
+      expect(zoomCtrl.scale, closeTo(1.5, 0.01));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+      await tester.pumpAndSettle();
+      expect(zoomCtrl.isZoomed, isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.numpadAdd);
+      await tester.pumpAndSettle();
+      expect(zoomCtrl.isZoomed, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit0);
+      await tester.pumpAndSettle();
+      expect(zoomCtrl.isZoomed, isFalse);
+
+      // Escape resets zoom first, then invokes onClose.
+      await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+      await tester.pumpAndSettle();
+      expect(zoomCtrl.isZoomed, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(zoomCtrl.isZoomed, isFalse);
+      expect(closed, isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(closed, isTrue);
     },
   );
 }

@@ -14,6 +14,7 @@ export 'components/glass_floating_progress_pill.dart';
 export 'components/glass_title_pill.dart';
 export 'components/pinch_column_zoom.dart';
 export 'components/vision_action_control.dart';
+export 'components/zoomable_media_viewport.dart';
 export 'gallery/fanned_folder_card.dart';
 export 'gallery/glass_selection_halo.dart';
 export 'gallery/minimalist_masonry_grid.dart';
