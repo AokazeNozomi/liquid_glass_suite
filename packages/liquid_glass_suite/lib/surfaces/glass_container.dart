@@ -1,13 +1,14 @@
 import 'dart:ui' as ui;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../motion/glass_materialize.dart';
 import '../theme/glass_presets.dart';
 import '../theme/glass_theme.dart';
 
-/// Standard optical glass surface container with automatic `solid` fallback.
+/// Standard optical glass surface container with automatic `solid` and
+/// Reduce Transparency opaque fallbacks.
 ///
 /// Honors [InheritedGlassSurfaceStyle] (unless [surfaceStyle] is explicitly
 /// provided) so nested containers inside sheets, sidebars, popovers, and docks
@@ -99,15 +100,18 @@ class GlassContainer extends StatelessWidget {
   final GlassSurfaceStyle? surfaceStyle;
 
   /// Paints a subtle top-to-bottom luminous specular sheen and crisp top rim
-  /// highlight when rendering in [GlassSurfaceStyle.solid] mode (matching
-  /// Apple's `.buttonStyle(.glassProminent)` inside sheets and dialogs).
+  /// highlight when rendering in solid or opaque mode.
   final bool prominentSheen;
 
   @override
   Widget build(BuildContext context) {
-    final effectiveStyle = surfaceStyle ?? InheritedGlassSurfaceStyle.of(context);
-    final brightness = Theme.of(context).brightness;
+    final effectiveStyle =
+        surfaceStyle ?? InheritedGlassSurfaceStyle.of(context);
+    final brightness = GlassTheme.brightnessOf(context);
     final isDark = brightness == Brightness.dark;
+    final theme = GlassTheme.of(context);
+    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final highContrast = GlassTheme.highContrastOf(context);
 
     Widget content = child;
     if (padding != null) {
@@ -145,62 +149,40 @@ class GlassContainer extends StatelessWidget {
       );
     }
 
+    final spec = GlassPresets.resolve(
+      brightness: brightness,
+      profile: profile ?? theme.profile,
+      role: role,
+      tintAmount: theme.tintAmount,
+      tintOverride: tintColor,
+      reduceTransparency: reduceTransparency,
+      highContrast: highContrast,
+    );
+
     Widget surface;
     if (effectiveStyle == GlassSurfaceStyle.solid) {
       final fillColor = tintColor ??
           (isDark ? const Color(0x16FFFFFF) : const Color(0x12000000));
-      if (prominentSheen) {
-        final sheenShape = shape.copyWith(
-          side: const BorderSide(color: Color(0x44FFFFFF), width: 0.65),
-        );
-        surface = DecoratedBox(
-          decoration: ShapeDecoration(
-            shape: shape,
-            color: fillColor,
-            shadows: shadows,
-          ),
-          child: DecoratedBox(
-            decoration: ShapeDecoration(
-              shape: sheenShape,
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0x2EFFFFFF),
-                  Color(0x00FFFFFF),
-                  Color(0x14000000),
-                ],
-                stops: [0.0, 0.52, 1.0],
-              ),
-            ),
-            child: content,
-          ),
-        );
-      } else {
-        final borderColor =
-            isDark ? const Color(0x1FFFFFFF) : const Color(0x14000000);
-        final borderedShape = shape.copyWith(
-          side: BorderSide(color: borderColor, width: 0.5),
-        );
-        surface = DecoratedBox(
-          decoration: ShapeDecoration(
-            shape: borderedShape,
-            color: fillColor,
-            shadows: shadows,
-          ),
-          child: content,
-        );
-      }
-    } else {
-      final theme = GlassTheme.of(context);
-      final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
-      final spec = GlassPresets.resolve(
-        brightness: brightness,
-        profile: profile ?? theme.profile,
-        role: role,
-        tintOverride: tintColor,
-        reduceTransparency: reduceTransparency,
+      final borderColor = highContrast
+          ? (isDark ? const Color(0x52FFFFFF) : const Color(0x40000000))
+          : (isDark ? const Color(0x1FFFFFFF) : const Color(0x14000000));
+      final borderWidth = highContrast ? 1.0 : 0.5;
+      surface = _buildDecoratedSurface(
+        fillColor: fillColor,
+        borderColor: borderColor,
+        borderWidth: borderWidth,
+        resolvedShadows: shadows,
+        content: content,
       );
+    } else if (reduceTransparency) {
+      surface = _buildDecoratedSurface(
+        fillColor: spec.opaqueFillColor,
+        borderColor: spec.borderColor,
+        borderWidth: spec.borderWidth,
+        resolvedShadows: shadows ?? spec.shadows,
+        content: content,
+      );
+    } else {
       final resolvedSettings = settings ?? spec.settings;
       final resolvedAppearance = appearance ?? spec.appearance;
       final resolvedShadows = shadows ?? spec.shadows;
@@ -212,7 +194,7 @@ class GlassContainer extends StatelessWidget {
           appearance: resolvedAppearance,
           shadows: resolvedShadows,
           clipBehavior: clipBehavior,
-          fake: reduceTransparency,
+          fake: false,
           useBackdropGroup: useBackdropGroup,
           backdropKey: backdropKey,
           child: content,
@@ -232,7 +214,7 @@ class GlassContainer extends StatelessWidget {
           appearance: resolvedAppearance,
           shadows: resolvedShadows,
           clipBehavior: clipBehavior,
-          fake: reduceTransparency,
+          fake: false,
           useBackdropGroup: useBackdropGroup,
           backdropKey: backdropKey,
           child: content,
@@ -253,5 +235,61 @@ class GlassContainer extends StatelessWidget {
       surface = Padding(padding: margin!, child: surface);
     }
     return surface;
+  }
+
+  Widget _buildDecoratedSurface({
+    required Color fillColor,
+    required Color borderColor,
+    required double borderWidth,
+    required List<BoxShadow>? resolvedShadows,
+    required Widget content,
+  }) {
+    final clippedContent = clipBehavior == Clip.none
+        ? content
+        : ClipPath(
+            clipBehavior: clipBehavior,
+            clipper: ShapeBorderClipper(shape: shape),
+            child: content,
+          );
+
+    if (prominentSheen) {
+      final sheenShape = shape.copyWith(
+        side: const BorderSide(color: Color(0x44FFFFFF), width: 0.65),
+      );
+      return DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: shape,
+          color: fillColor,
+          shadows: resolvedShadows,
+        ),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: sheenShape,
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0x2EFFFFFF),
+                Color(0x00FFFFFF),
+                Color(0x14000000),
+              ],
+              stops: [0.0, 0.52, 1.0],
+            ),
+          ),
+          child: clippedContent,
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: shape.copyWith(
+          side: BorderSide(color: borderColor, width: borderWidth),
+        ),
+        color: fillColor,
+        shadows: resolvedShadows,
+      ),
+      child: clippedContent,
+    );
   }
 }

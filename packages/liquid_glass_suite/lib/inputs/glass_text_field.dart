@@ -1,5 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../surfaces/glass_container.dart';
 import '../theme/glass_presets.dart';
@@ -55,7 +55,8 @@ class GlassTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final highContrast = GlassTheme.highContrastOf(context);
     final effectiveStyle =
         surfaceStyle ?? InheritedGlassSurfaceStyle.of(context);
     final fg = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B);
@@ -81,43 +82,29 @@ class GlassTextField extends StatelessWidget {
           const SizedBox(width: 10),
         ],
         Expanded(
-          child: Material(
-            type: MaterialType.transparency,
-            child: TextField(
-              controller: controller,
-              focusNode: focusNode,
-              obscureText: obscureText,
-              autofocus: autofocus,
-              enabled: enabled,
-              maxLines: maxLines,
-              autofillHints: autofillHints,
-              keyboardType: keyboardType,
-              textInputAction: textInputAction,
-              onChanged: onChanged,
-              onSubmitted: onSubmitted,
-              cursorColor: GlassTheme.of(context).accentColor,
-              style: TextStyle(
-                fontSize: 15.5,
-                letterSpacing: -0.15,
-                color: enabled ? fg : fg.withValues(alpha: 0.45),
-              ),
-              decoration: InputDecoration(
-                isDense: true,
-                filled: false,
-                fillColor: Colors.transparent,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
-                errorBorder: InputBorder.none,
-                focusedErrorBorder: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-                hintText: placeholder,
-                hintStyle: TextStyle(
-                  fontSize: 15.5,
-                  color: placeholderColor,
-                ),
-              ),
+          child: CupertinoTextField.borderless(
+            controller: controller,
+            focusNode: focusNode,
+            obscureText: obscureText,
+            autofocus: autofocus,
+            enabled: enabled,
+            maxLines: maxLines,
+            autofillHints: autofillHints,
+            keyboardType: keyboardType,
+            textInputAction: textInputAction,
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+            padding: EdgeInsets.zero,
+            placeholder: placeholder,
+            placeholderStyle: TextStyle(
+              fontSize: 15.5,
+              color: placeholderColor,
+            ),
+            cursorColor: GlassTheme.of(context).accentColor,
+            style: TextStyle(
+              fontSize: 15.5,
+              letterSpacing: -0.15,
+              color: enabled ? fg : fg.withValues(alpha: 0.45),
             ),
           ),
         ),
@@ -139,15 +126,19 @@ class GlassTextField extends StatelessWidget {
     if (effectiveStyle == GlassSurfaceStyle.solid) {
       final fillColor =
           isDark ? const Color(0x16FFFFFF) : const Color(0x0D000000);
-      final borderColor =
-          isDark ? const Color(0x1AFFFFFF) : const Color(0x12000000);
+      final borderColor = highContrast
+          ? (isDark ? const Color(0x52FFFFFF) : const Color(0x40000000))
+          : (isDark ? const Color(0x1AFFFFFF) : const Color(0x12000000));
       return Container(
         height: height,
         padding: effectivePadding,
         alignment: height != null ? Alignment.center : null,
         decoration: ShapeDecoration(
           shape: shape.copyWith(
-            side: BorderSide(color: borderColor, width: 0.5),
+            side: BorderSide(
+              color: borderColor,
+              width: highContrast ? 1.0 : 0.5,
+            ),
           ),
           color: fillColor,
         ),
@@ -217,7 +208,7 @@ class _GlassPasswordFieldState extends State<GlassPasswordField> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final iconColor =
         isDark ? const Color(0xFFA0A0A8) : const Color(0xFF6A6E75);
 
@@ -233,9 +224,7 @@ class _GlassPasswordFieldState extends State<GlassPasswordField> {
           height: 34,
           child: Center(
             child: Icon(
-              _obscure
-                  ? Icons.visibility_outlined
-                  : Icons.visibility_off_outlined,
+              _obscure ? CupertinoIcons.eye : CupertinoIcons.eye_slash,
               size: 19,
               color: iconColor,
             ),
@@ -281,7 +270,7 @@ class _GlassPasswordFieldState extends State<GlassPasswordField> {
   }
 }
 
-/// Clean display picker pill matching Tamalock's form sheets.
+/// Clean display picker pill for form sheets and selectors.
 class GlassPicker extends StatelessWidget {
   const GlassPicker({
     super.key,
@@ -306,7 +295,8 @@ class GlassPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final highContrast = GlassTheme.highContrastOf(context);
     final effectiveStyle =
         surfaceStyle ?? InheritedGlassSurfaceStyle.of(context);
     final fg = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B);
@@ -333,13 +323,18 @@ class GlassPicker extends StatelessWidget {
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
                 color: fg,
+                decoration: TextDecoration.none,
               ),
             ),
           ),
           if (trailing != null)
             trailing!
           else if (onTap != null)
-            Icon(Icons.unfold_more_rounded, size: 17, color: secondary),
+            Icon(
+              CupertinoIcons.chevron_up_chevron_down,
+              size: 17,
+              color: secondary,
+            ),
         ],
       ),
     );
@@ -348,14 +343,18 @@ class GlassPicker extends StatelessWidget {
     if (effectiveStyle == GlassSurfaceStyle.solid) {
       final fillColor =
           isDark ? const Color(0x16FFFFFF) : const Color(0x10000000);
-      final borderColor =
-          isDark ? const Color(0x20FFFFFF) : const Color(0x14000000);
+      final borderColor = highContrast
+          ? (isDark ? const Color(0x52FFFFFF) : const Color(0x40000000))
+          : (isDark ? const Color(0x20FFFFFF) : const Color(0x14000000));
       pill = Container(
         height: height,
         alignment: Alignment.center,
         decoration: ShapeDecoration(
           shape: shape.copyWith(
-            side: BorderSide(color: borderColor, width: 0.6),
+            side: BorderSide(
+              color: borderColor,
+              width: highContrast ? 1.0 : 0.6,
+            ),
           ),
           color: fillColor,
         ),

@@ -1,5 +1,5 @@
 name: liquid_glass_suite
-description: "Standalone Apple iOS 26/27 Liquid Glass design system kit built directly on liquid_glass_renderer."
+description: "Standalone Apple iOS 27.2 Liquid Glass design system kit built directly on liquid_glass_renderer."
 version: 0.1.0
 publish_to: none
 resolution: workspace
@@ -10,10 +10,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.1.0
+  cupertino_ui: ^1.1.8
+  cupertino_icons: ^1.0.8
   liquid_glass_renderer: ^1.0.0-dev.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  material_ui: ^1.1.0

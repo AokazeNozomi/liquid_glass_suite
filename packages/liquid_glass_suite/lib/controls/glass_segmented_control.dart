@@ -1,11 +1,12 @@
 import 'dart:ui' as ui;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/physics.dart';
-import 'package:flutter/services.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
-import 'package:material_ui/material_ui.dart';
 
+import '../feedback/glass_feedback.dart';
 import '../surfaces/glass_container.dart';
+import '../surfaces/glass_lens_thumb.dart';
 import '../theme/glass_presets.dart';
 import '../theme/glass_theme.dart';
 
@@ -21,7 +22,7 @@ class GlassSegment {
   final Widget? icon;
 }
 
-/// Interactive iOS 26/27 segmented control with a spring-animated gliding
+/// Interactive iOS 27 segmented control with a spring-animated gliding
 /// capsule that morphs into a clear refractive lens while pressed or dragged.
 class GlassSegmentedControl extends StatefulWidget {
   const GlassSegmentedControl({
@@ -187,7 +188,7 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
     final nearest = _clampedIndex(nextPos.round());
     if (nearest != _lastHapticIndex) {
       _lastHapticIndex = nearest;
-      HapticFeedback.selectionClick();
+      GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.selection);
     }
   }
 
@@ -204,13 +205,13 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
     _setLensActive(false);
     _animateToIndex(target.toDouble(), velocity: velocitySegs.clamp(-6.0, 6.0));
     if (target != widget.selectedIndex) {
-      HapticFeedback.selectionClick();
+      GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.selection);
       widget.onSegmentSelected(target);
     }
   }
 
   void _handleTap(int index) {
-    HapticFeedback.selectionClick();
+    GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.selection);
     _animateToIndex(index.toDouble());
     if (index != widget.selectedIndex) {
       widget.onSegmentSelected(index);
@@ -219,28 +220,24 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final brightness = GlassTheme.brightnessOf(context);
     final isDark = brightness == Brightness.dark;
     final effectiveStyle =
         widget.surfaceStyle ?? InheritedGlassSurfaceStyle.of(context);
+    final highContrast = GlassTheme.highContrastOf(context);
     final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
     final radius = widget.borderRadius ?? widget.height / 2;
-    final innerRadius =
-        (radius - widget.padding.top).clamp(4.0, radius);
+    final innerRadius = (radius - widget.padding.top).clamp(4.0, radius);
     final count = widget.segments.length;
 
     final restingFill = widget.selectedColor ??
-        (isDark ? const Color(0x28FFFFFF) : const Color(0xD8FFFFFF));
-    final activeLabelColor = isDark ? Colors.white : const Color(0xFF111318);
+        (reduceTransparency
+            ? (isDark ? const Color(0xFF48484A) : CupertinoColors.white)
+            : (isDark ? const Color(0x28FFFFFF) : const Color(0xD8FFFFFF)));
+    final activeLabelColor =
+        isDark ? CupertinoColors.white : const Color(0xFF111318);
     final inactiveLabelColor =
         isDark ? const Color(0xB8FFFFFF) : const Color(0xA6111318);
-
-    final lensSpec = GlassPresets.resolve(
-      brightness: brightness,
-      profile: GlassTheme.of(context).profile,
-      role: GlassSurfaceRole.clearLens,
-      reduceTransparency: reduceTransparency,
-    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -292,65 +289,15 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
                   -0.08,
                   (count - 1) + 0.08,
                 );
-                final lensT = Curves.easeOutCubic.transform(_lensController.value);
+                final lensT =
+                    Curves.easeOutCubic.transform(_lensController.value);
                 final scale = ui.lerpDouble(1.0, 1.04, lensT)!;
-                final squash = (_velocityX.abs() / 60.0).clamp(0.0, 0.06) * lensT;
+                final squash =
+                    (_velocityX.abs() / 60.0).clamp(0.0, 0.06) * lensT;
                 final pillLeft = widget.padding.left + pos * segWidth;
                 final activeIdx = _clampedIndex(pos.round());
-
-                final pillShape = LiquidRoundedSuperellipse(
-                  borderRadius: innerRadius,
-                );
-
-                final restingAlpha = (1.0 - lensT * 0.85).clamp(0.0, 1.0);
-                Widget indicator = DecoratedBox(
-                  decoration: ShapeDecoration(
-                    shape: pillShape,
-                    color: restingFill.withValues(
-                      alpha: restingFill.a * restingAlpha,
-                    ),
-                    shadows: [
-                      BoxShadow(
-                        color: (isDark
-                                ? const Color(0x40000000)
-                                : const Color(0x18000000))
-                            .withValues(
-                              alpha: (isDark ? 0.25 : 0.09) * restingAlpha,
-                            ),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                );
-
-                if (lensT > 0.01) {
-                  indicator = Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      indicator,
-                      LiquidGlassVisibility(
-                        visibility: lensT,
-                        child: LiquidGlass.withOwnLayer(
-                          shape: pillShape,
-                          settings: lensSpec.settings,
-                          appearance: lensSpec.appearance,
-                          shadows: lensSpec.shadows,
-                          fake: reduceTransparency,
-                          child: const SizedBox.expand(),
-                        ),
-                      ),
-                    ],
-                  );
-                }
-
-                if (_isDragging || _isPressed || lensT > 0.01) {
-                  indicator = Transform.scale(
-                    scaleX: scale + squash,
-                    scaleY: scale - squash * 0.5,
-                    child: indicator,
-                  );
-                }
+                final activeTransform =
+                    _isDragging || _isPressed || lensT > 0.01;
 
                 return Stack(
                   clipBehavior: Clip.none,
@@ -360,7 +307,28 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
                       top: widget.padding.top,
                       width: segWidth,
                       height: pillHeight,
-                      child: IgnorePointer(child: indicator),
+                      child: IgnorePointer(
+                        child: GlassLensThumb(
+                          lensProgress: lensT,
+                          shape: LiquidRoundedSuperellipse(
+                            borderRadius: innerRadius,
+                          ),
+                          restingColor: restingFill,
+                          restingMinOpacity: 0.15,
+                          restingShadows: [
+                            BoxShadow(
+                              color: isDark
+                                  ? const Color(0x40000000)
+                                  : const Color(0x18000000),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                          scaleX: activeTransform ? scale + squash : 1.0,
+                          scaleY:
+                              activeTransform ? scale - squash * 0.5 : 1.0,
+                        ),
+                      ),
                     ),
                     Positioned.fill(
                       child: Padding(
@@ -409,12 +377,16 @@ class _GlassSegmentedControlState extends State<GlassSegmentedControl>
           final trackFill = widget.backgroundColor ??
               widget.tintColor ??
               (isDark ? const Color(0x16FFFFFF) : const Color(0x12000000));
-          final borderColor =
-              isDark ? const Color(0x1AFFFFFF) : const Color(0x12000000);
+          final borderColor = highContrast
+              ? (isDark ? const Color(0x52FFFFFF) : const Color(0x40000000))
+              : (isDark ? const Color(0x1AFFFFFF) : const Color(0x12000000));
           return DecoratedBox(
             decoration: ShapeDecoration(
               shape: trackShape.copyWith(
-                side: BorderSide(color: borderColor, width: 0.5),
+                side: BorderSide(
+                  color: borderColor,
+                  width: highContrast ? 1.0 : 0.5,
+                ),
               ),
               color: trackFill,
             ),
@@ -471,6 +443,7 @@ class _SegmentLabel extends StatelessWidget {
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                 letterSpacing: -0.15,
                 color: color,
+                decoration: TextDecoration.none,
               ),
             ),
           ),

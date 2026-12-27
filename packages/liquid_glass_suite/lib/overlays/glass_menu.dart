@@ -1,14 +1,15 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../controls/glass_button.dart';
+import '../feedback/glass_feedback.dart';
 import '../motion/liquid_morph_physics.dart';
 import '../theme/glass_theme.dart';
+import 'glass_anchored_overlay.dart';
 import 'glass_morph_overlay.dart';
 
 export 'glass_morph_overlay.dart' show GlassMenuAlignment;
@@ -103,7 +104,7 @@ class GlassMenuDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     return SizedBox(
       height: height,
       child: Center(
@@ -139,7 +140,7 @@ class GlassMenuSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     return SizedBox(
       height: height,
       child: Padding(
@@ -160,6 +161,7 @@ class GlassMenuSectionHeader extends StatelessWidget {
               fontWeight: FontWeight.w600,
               letterSpacing: -0.1,
               color: isDark ? const Color(0x8CFFFFFF) : const Color(0x78000000),
+              decoration: TextDecoration.none,
             ),
           ),
         ),
@@ -217,6 +219,7 @@ class GlassMenuItem extends StatefulWidget {
 }
 
 class _GlassMenuItemState extends State<GlassMenuItem> {
+  static const Color _transparent = Color(0x00000000);
   final Object _itemToken = Object();
   _GlassMenuScope? _menuScope;
   bool _hovered = false;
@@ -270,7 +273,8 @@ class _GlassMenuItemState extends State<GlassMenuItem> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final reduceMotion = GlassTheme.reduceMotionOf(context);
     final theme = GlassTheme.of(context);
     final menuScope = _menuScope;
     const destructiveColor = Color(0xFFFF453A);
@@ -282,17 +286,18 @@ class _GlassMenuItemState extends State<GlassMenuItem> {
         ? (isDark ? const Color(0x26FFFFFF) : const Color(0x16000000))
         : (_hovered && _interactive)
             ? (isDark ? const Color(0x16FFFFFF) : const Color(0x0D000000))
-            : Colors.transparent;
+            : _transparent;
 
     final effectiveTrailing = menuScope != null
         ? widget.trailing
         : (widget.trailing ??
             (widget.isSelected
                 ? Icon(
-                    Icons.check_rounded,
+                    CupertinoIcons.checkmark_alt,
                     size: 16,
-                    color:
-                        widget.isDestructive ? destructiveColor : theme.accentColor,
+                    color: widget.isDestructive
+                        ? destructiveColor
+                        : theme.accentColor,
                   )
                 : null));
 
@@ -319,7 +324,9 @@ class _GlassMenuItemState extends State<GlassMenuItem> {
           onTapCancel:
               _interactive ? () => setState(() => _pressed = false) : null,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 90),
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 90),
             constraints: BoxConstraints(minHeight: widget.height),
             padding: EdgeInsets.symmetric(
               horizontal: menuScope != null ? 8 : 12,
@@ -341,7 +348,7 @@ class _GlassMenuItemState extends State<GlassMenuItem> {
                     child: widget.isSelected
                         ? Center(
                             child: Icon(
-                              Icons.check_rounded,
+                              CupertinoIcons.checkmark_alt,
                               size: 15,
                               color: widget.isDestructive
                                   ? destructiveColor
@@ -376,6 +383,7 @@ class _GlassMenuItemState extends State<GlassMenuItem> {
                       fontWeight: FontWeight.w400,
                       letterSpacing: -0.2,
                       color: fg,
+                      decoration: TextDecoration.none,
                     ),
                   ),
                 ),
@@ -392,7 +400,7 @@ class _GlassMenuItemState extends State<GlassMenuItem> {
   }
 }
 
-/// Anchored iOS 26/27 Liquid Glass menu that morphs out of its originating
+/// Anchored iOS 27.2 Liquid Glass menu that morphs out of its originating
 /// trigger via a dual-blob SDF metaball animation on `liquid_glass_renderer`.
 class GlassMenu extends StatefulWidget {
   const GlassMenu({
@@ -502,15 +510,13 @@ class GlassMenu extends StatefulWidget {
 class _GlassMenuState extends State<GlassMenu>
     with SingleTickerProviderStateMixin {
   final GlobalKey _triggerKey = GlobalKey();
+  final GlassAnchoredOverlaySession _overlay = GlassAnchoredOverlaySession();
   late final GlassMorphController _morph = GlassMorphController(
     vsync: this,
     speed: widget.morphSpeed,
   )..recoilHalfTravelPx = LiquidMorphPhysics.menuRecoilHalfTravelPx;
 
-  OverlayEntry? _overlayEntry;
   bool _isOpen = false;
-  bool _reportedOverlayActive = false;
-  bool _disposed = false;
   Rect _triggerRect = Rect.zero;
   Rect _targetRect = Rect.zero;
   Widget? _capturedTriggerIcon;
@@ -553,7 +559,7 @@ class _GlassMenuState extends State<GlassMenu>
     if (nextToken != _dragHighlightedToken.value) {
       _dragHighlightedToken.value = nextToken;
       if (nextToken != null) {
-        HapticFeedback.selectionClick();
+        GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.selection);
       }
     }
   }
@@ -572,7 +578,7 @@ class _GlassMenuState extends State<GlassMenu>
     _holdTimer = Timer(const Duration(milliseconds: 180), () {
       if (!mounted || _activePointer != e.pointer || _isOpen) return;
       _openedByHoldOrDrag = true;
-      HapticFeedback.lightImpact();
+      GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.impactLight);
       _open();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _activePointer != null && _draggedOutsideTrigger) {
@@ -593,7 +599,7 @@ class _GlassMenuState extends State<GlassMenu>
       _holdTimer?.cancel();
       _holdTimer = null;
       _openedByHoldOrDrag = true;
-      HapticFeedback.lightImpact();
+      GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.impactLight);
       _open();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _activePointer != null && _draggedOutsideTrigger) {
@@ -656,10 +662,10 @@ class _GlassMenuState extends State<GlassMenu>
       widget.controller?._attach(this);
     }
     _morph.speed = widget.morphSpeed;
-    if (_overlayEntry != null && _isOpen) {
+    if (_overlay.isAttached && _isOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _isOpen) {
-          _overlayEntry?.markNeedsBuild();
+          _overlay.markNeedsBuild();
         }
       });
     }
@@ -667,11 +673,10 @@ class _GlassMenuState extends State<GlassMenu>
 
   @override
   void dispose() {
-    _disposed = true;
     _holdTimer?.cancel();
     _holdTimer = null;
     widget.controller?._detach(this);
-    _removeOverlay();
+    _overlay.dispose();
     _registeredItems.clear();
     _dragHighlightedToken.dispose();
     _morph.removeListener(_onMorphTick);
@@ -680,11 +685,11 @@ class _GlassMenuState extends State<GlassMenu>
   }
 
   void _onMorphTick() {
-    if (_morph.isClosing && !_morph.isShowing && _overlayEntry != null) {
-      _removeOverlay();
+    if (_morph.isClosing && !_morph.isShowing && _overlay.isAttached) {
+      _overlay.remove(onActiveChanged: widget.onOverlayActiveChanged);
       if (mounted) setState(() {});
     }
-    if (mounted && _overlayEntry != null) {
+    if (mounted && _overlay.isAttached) {
       setState(() {});
     }
   }
@@ -722,30 +727,25 @@ class _GlassMenuState extends State<GlassMenu>
   }
 
   void _open() {
-    final sourceBox =
-        widget.morphSourceKey?.currentContext?.findRenderObject() as RenderBox?;
-    final box = (sourceBox != null && sourceBox.hasSize)
-        ? sourceBox
-        : _triggerKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
-    final overlay = Overlay.of(context, rootOverlay: widget.useRootOverlay);
-    final overlayBox = overlay.context.findRenderObject() as RenderBox?;
-    if (overlayBox == null || !overlayBox.hasSize) return;
+    final anchor = GlassAnchoredOverlaySession.measureAnchor(
+      context: context,
+      triggerKey: _triggerKey,
+      morphSourceKey: widget.morphSourceKey,
+      useRootOverlay: widget.useRootOverlay,
+    );
+    if (anchor == null) return;
 
-    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlayBox);
-    _triggerRect = topLeft & box.size;
-
+    _triggerRect = anchor.triggerRect;
     final screenPadding = MediaQuery.paddingOf(context) +
         (widget.inPlaceMorph
             ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
             : const EdgeInsets.all(12));
-    final viewportSize = overlayBox.size;
-    final maxH = math.max(80.0, viewportSize.height - screenPadding.vertical);
+    final maxH = math.max(80.0, anchor.viewportSize.height - screenPadding.vertical);
     final estH = _estimateMenuHeight(maxH);
 
     _targetRect = resolveMorphTargetRect(
       triggerRect: _triggerRect,
-      viewportSize: viewportSize,
+      viewportSize: anchor.viewportSize,
       width: widget.menuWidth,
       height: estH,
       screenPadding: screenPadding,
@@ -758,41 +758,27 @@ class _GlassMenuState extends State<GlassMenu>
     _morph.setDisableAnimations(GlassTheme.reduceMotionOf(context));
     _isOpen = true;
 
-    _removeOverlay(notify: false);
-    _overlayEntry = OverlayEntry(builder: _buildOverlay);
-    overlay.insert(_overlayEntry!);
-    if (!_reportedOverlayActive) {
-      _reportedOverlayActive = true;
-      widget.onOverlayActiveChanged?.call(true);
-    }
+    _overlay.insert(
+      overlay: anchor.overlay,
+      builder: _buildOverlay,
+      onActiveChanged: widget.onOverlayActiveChanged,
+    );
 
     _morph.open();
     if (mounted) setState(() {});
   }
 
   void _close() {
-    if (!_isOpen && _overlayEntry == null) return;
+    if (!_isOpen && !_overlay.isAttached) return;
     _isOpen = false;
     _dragHighlightedToken.value = null;
     _morph.setDisableAnimations(GlassTheme.reduceMotionOf(context));
     _morph.close();
     if (!_morph.isShowing) {
-      _removeOverlay();
+      _overlay.remove(onActiveChanged: widget.onOverlayActiveChanged);
     }
     widget.onClose?.call();
     if (mounted) setState(() {});
-  }
-
-  void _removeOverlay({bool notify = true}) {
-    final hadOverlay = _overlayEntry != null;
-    _overlayEntry?.remove();
-    _overlayEntry = null;
-    if (hadOverlay && notify && _reportedOverlayActive) {
-      _reportedOverlayActive = false;
-      if (mounted && !_disposed) {
-        widget.onOverlayActiveChanged?.call(false);
-      }
-    }
   }
 
   Widget _buildOverlay(BuildContext overlayContext) {
@@ -819,20 +805,24 @@ class _GlassMenuState extends State<GlassMenu>
       ),
     );
 
-    return GlassMorphOverlayFrame(
-      morphController: _morph,
-      triggerRect: _triggerRect,
-      targetRect: _targetRect,
-      targetBorderRadius: widget.menuBorderRadius,
-      onDismiss: _close,
-      showDismissBarrier: widget.showDismissBarrier,
-      morphFromZero: widget.morphFromZero,
-      inPlace: widget.inPlaceMorph,
-      triggerIcon: _capturedTriggerIcon,
-      triggerPlaceholder: widget.morphPlaceholderBuilder?.call(overlayContext) ??
-          _capturedTriggerPlaceholder,
-      semanticLabel: widget.menuSemanticLabel ?? widget.semanticLabel,
-      child: menuContent,
+    return GlassTheme(
+      data: GlassTheme.of(context),
+      child: GlassMorphOverlayFrame(
+        morphController: _morph,
+        triggerRect: _triggerRect,
+        targetRect: _targetRect,
+        targetBorderRadius: widget.menuBorderRadius,
+        onDismiss: _close,
+        showDismissBarrier: widget.showDismissBarrier,
+        morphFromZero: widget.morphFromZero,
+        inPlace: widget.inPlaceMorph,
+        triggerIcon: _capturedTriggerIcon,
+        triggerPlaceholder:
+            widget.morphPlaceholderBuilder?.call(overlayContext) ??
+            _capturedTriggerPlaceholder,
+        semanticLabel: widget.menuSemanticLabel ?? widget.semanticLabel,
+        child: menuContent,
+      ),
     );
   }
 
@@ -864,20 +854,14 @@ class _GlassMenuState extends State<GlassMenu>
 
     Widget trigger = rawTrigger;
 
-    if (_overlayEntry != null && !widget.morphFromZero) {
+    if (_overlay.isAttached && !widget.morphFromZero) {
       if (widget.inPlaceMorph) {
         if (widget.morphSourceKey == null) {
           // Unmount the inline GlassIconButton completely while the morph
-          // overlay owns this orb; Opacity(0) / Visibility(maintainSize) does
-          // NOT unregister LiquidGlass.grouped shapes from the ancestor
-          // LiquidGlassLayer, which would leave a ghost button circle behind
-          // the open menu.
+          // overlay owns this orb so its LiquidGlass shape unregisters cleanly.
           trigger = SizedBox.fromSize(size: _triggerRect.size);
         }
       } else {
-        // Detached menu originating from inside a shared pill group (Safari
-        // Page Menu style): keep the icon intact inside the pill while the
-        // menu pulls cleanly out below with tactile recoil on close.
         final finalDx = _targetRect.center.dx - _triggerRect.center.dx;
         final finalDy = _targetRect.center.dy - _triggerRect.center.dy;
         final state = _morph.computeState(finalDx: finalDx, finalDy: finalDy);

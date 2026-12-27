@@ -1,6 +1,6 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../controls/glass_button.dart';
 import '../surfaces/glass_container.dart';
@@ -114,46 +114,36 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final reduceMotion = GlassTheme.reduceMotionOf(context);
     final fg = isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B);
     final secondary =
         isDark ? const Color(0xFF9E9EA6) : const Color(0xFF6B6E75);
-    final showCancel =
-        widget.cancelButtonAlwaysVisible || (widget.showsCancelButton && _hasFocus);
+    final showCancel = widget.cancelButtonAlwaysVisible ||
+        (widget.showsCancelButton && _hasFocus);
 
     final hasCancelAction = widget.onCancel != null ||
         widget.showsCancelButton ||
         widget.cancelButtonAlwaysVisible;
-    Widget textField = TextField(
+    Widget textField = CupertinoTextField.borderless(
       controller: _controller,
       focusNode: _focusNode,
       autofocus: widget.autofocus,
       textInputAction: TextInputAction.search,
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
+      padding: EdgeInsets.zero,
+      placeholder: widget.placeholder,
+      placeholderStyle: TextStyle(
+        fontSize: 15,
+        color: secondary,
+      ),
       style: TextStyle(
         fontSize: 15,
         letterSpacing: -0.15,
         color: fg,
       ),
       cursorColor: GlassTheme.of(context).accentColor,
-      decoration: InputDecoration(
-        isDense: true,
-        filled: false,
-        fillColor: Colors.transparent,
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        disabledBorder: InputBorder.none,
-        errorBorder: InputBorder.none,
-        focusedErrorBorder: InputBorder.none,
-        contentPadding: EdgeInsets.zero,
-        hintText: widget.placeholder,
-        hintStyle: TextStyle(
-          fontSize: 15,
-          color: secondary,
-        ),
-      ),
     );
     if (hasCancelAction) {
       textField = CallbackShortcuts(
@@ -173,16 +163,13 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(
         children: [
-          Icon(Icons.search_rounded, size: 19, color: secondary),
+          Icon(CupertinoIcons.search, size: 19, color: secondary),
           const SizedBox(width: 8),
-          Expanded(
-            child: Material(
-              type: MaterialType.transparency,
-              child: textField,
-            ),
-          ),
+          Expanded(child: textField),
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 140),
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 140),
             child: _hasText
                 ? Semantics(
                     button: true,
@@ -194,7 +181,7 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
                       child: Padding(
                         padding: const EdgeInsets.only(left: 6),
                         child: Icon(
-                          Icons.cancel_rounded,
+                          CupertinoIcons.clear_circled_solid,
                           size: 18,
                           color: secondary,
                         ),
@@ -211,7 +198,9 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
       children: [
         Expanded(child: capsule),
         AnimatedSize(
-          duration: const Duration(milliseconds: 220),
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           alignment: Alignment.centerLeft,
           child: showCancel
@@ -221,7 +210,7 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
                       ? GlassIconButton(
                           size: widget.height,
                           semanticLabel: 'Close search',
-                          icon: Icon(Icons.close_rounded, size: 18, color: fg),
+                          icon: Icon(CupertinoIcons.xmark, size: 18, color: fg),
                           surfaceStyle: widget.surfaceStyle,
                           useOwnLayer: widget.useOwnLayer,
                           onPressed: _handleCancel,

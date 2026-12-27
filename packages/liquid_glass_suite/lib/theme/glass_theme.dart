@@ -1,5 +1,6 @@
-import 'package:flutter/widgets.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
+import '../feedback/glass_feedback.dart';
 import 'glass_presets.dart';
 
 /// Rendering mode for glass surfaces to prevent glass-on-glass stacking.
@@ -8,7 +9,8 @@ import 'glass_presets.dart';
 /// [GlassSurfaceStyle.solid] via [InheritedGlassSurfaceStyle] so nested
 /// grouped rows and controls render as clean shader-free wells.
 enum GlassSurfaceStyle {
-  /// Render using the optical Liquid Glass shader layer.
+  /// Render using the optical Liquid Glass shader layer (or opaque surfaces
+  /// when Reduce Transparency is active).
   glass,
 
   /// Render using a crisp, shader-free translucent/solid surface well.
@@ -52,30 +54,72 @@ class InheritedGlassSurfaceStyle extends InheritedWidget {
 class GlassThemeData {
   const GlassThemeData({
     this.profile = GlassOpticalProfile.regular,
+    this.brightness,
+    this.tintAmount = 0.0,
     this.respectSystemAccessibility = true,
+    this.reduceTransparency,
+    this.highContrast,
+    this.reduceMotion,
     this.accentColor = const Color(0xFF0A84FF),
+    this.feedback = const PlatformGlassFeedback(),
   });
 
   /// Optical glass material family applied across surfaces in this subtree.
   final GlassOpticalProfile profile;
 
-  /// Whether system high-contrast / reduced-transparency and reduced-motion
-  /// preferences automatically adjust glass rendering and transitions.
+  /// Optional explicit brightness override. When `null`, falls back to
+  /// [CupertinoTheme.maybeBrightnessOf] and then [MediaQuery.maybePlatformBrightnessOf].
+  final Brightness? brightness;
+
+  /// Position of the iOS 27 Liquid Glass Clear-to-Tinted slider (`0.0 – 1.0`).
+  final double tintAmount;
+
+  /// Whether system high-contrast and reduced-motion preferences automatically
+  /// adjust glass rendering and transitions when explicit overrides are `null`.
   final bool respectSystemAccessibility;
+
+  /// Explicit override for Reduce Transparency. When `null`, defaults to
+  /// `false` (Flutter's `MediaQueryData` does not expose a separate system
+  /// Reduce Transparency flag, and high contrast is tracked independently).
+  final bool? reduceTransparency;
+
+  /// Explicit override for Increase Contrast. When `null`, reads
+  /// [MediaQuery.maybeHighContrastOf] if [respectSystemAccessibility] is `true`.
+  final bool? highContrast;
+
+  /// Explicit override for Reduce Motion. When `null`, reads both
+  /// [MediaQuery.maybeReduceMotionOf] and [MediaQuery.maybeDisableAnimationsOf]
+  /// if [respectSystemAccessibility] is `true`.
+  final bool? reduceMotion;
 
   /// Accent tint reserved selectively for primary CTAs and active states.
   final Color accentColor;
 
+  /// Semantic tactile feedback adapter used by interactive controls and menus.
+  final GlassFeedback feedback;
+
   GlassThemeData copyWith({
     GlassOpticalProfile? profile,
+    Brightness? brightness,
+    double? tintAmount,
     bool? respectSystemAccessibility,
+    bool? reduceTransparency,
+    bool? highContrast,
+    bool? reduceMotion,
     Color? accentColor,
+    GlassFeedback? feedback,
   }) {
     return GlassThemeData(
       profile: profile ?? this.profile,
+      brightness: brightness ?? this.brightness,
+      tintAmount: tintAmount ?? this.tintAmount,
       respectSystemAccessibility:
           respectSystemAccessibility ?? this.respectSystemAccessibility,
+      reduceTransparency: reduceTransparency ?? this.reduceTransparency,
+      highContrast: highContrast ?? this.highContrast,
+      reduceMotion: reduceMotion ?? this.reduceMotion,
       accentColor: accentColor ?? this.accentColor,
+      feedback: feedback ?? this.feedback,
     );
   }
 
@@ -84,16 +128,32 @@ class GlassThemeData {
       identical(this, other) ||
       other is GlassThemeData &&
           profile == other.profile &&
+          brightness == other.brightness &&
+          tintAmount == other.tintAmount &&
           respectSystemAccessibility == other.respectSystemAccessibility &&
-          accentColor == other.accentColor;
+          reduceTransparency == other.reduceTransparency &&
+          highContrast == other.highContrast &&
+          reduceMotion == other.reduceMotion &&
+          accentColor == other.accentColor &&
+          feedback == other.feedback;
 
   @override
-  int get hashCode =>
-      Object.hash(profile, respectSystemAccessibility, accentColor);
+  int get hashCode => Object.hash(
+    profile,
+    brightness,
+    tintAmount,
+    respectSystemAccessibility,
+    reduceTransparency,
+    highContrast,
+    reduceMotion,
+    accentColor,
+    feedback,
+  );
 }
 
-/// Inherited theme scope providing [GlassThemeData] and accessibility helpers
-/// to all `liquid_glass_suite` widgets.
+/// Inherited theme scope providing [GlassThemeData], brightness resolution,
+/// accessibility flags, and semantic feedback to all `liquid_glass_suite`
+/// widgets.
 class GlassTheme extends InheritedWidget {
   const GlassTheme({
     super.key,
@@ -115,9 +175,27 @@ class GlassTheme extends InheritedWidget {
     return context.dependOnInheritedWidgetOfExactType<GlassTheme>()?.data;
   }
 
-  /// Whether surfaces should degrade to higher-opacity fake glass for clarity.
+  /// Resolves the effective [Brightness] without depending on Material `Theme`.
+  static Brightness brightnessOf(BuildContext context) {
+    return maybeOf(context)?.brightness ??
+        CupertinoTheme.maybeBrightnessOf(context) ??
+        MediaQuery.maybePlatformBrightnessOf(context) ??
+        Brightness.light;
+  }
+
+  /// Whether surfaces should degrade to opaque shader-free fills with zero blur.
+  ///
+  /// Tracked independently from [highContrastOf].
   static bool reduceTransparencyOf(BuildContext context) {
+    return of(context).reduceTransparency ?? false;
+  }
+
+  /// Whether borders, contours, and separation should increase for legibility.
+  ///
+  /// Tracked independently from [reduceTransparencyOf].
+  static bool highContrastOf(BuildContext context) {
     final data = of(context);
+    if (data.highContrast != null) return data.highContrast!;
     if (!data.respectSystemAccessibility) return false;
     return MediaQuery.maybeHighContrastOf(context) ?? false;
   }
@@ -125,8 +203,28 @@ class GlassTheme extends InheritedWidget {
   /// Whether motion choreography should collapse to minimal cross-dissolves.
   static bool reduceMotionOf(BuildContext context) {
     final data = of(context);
+    if (data.reduceMotion != null) return data.reduceMotion!;
     if (!data.respectSystemAccessibility) return false;
-    return MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final reduced = MediaQuery.maybeReduceMotionOf(context) ?? false;
+    final disabled = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return reduced || disabled;
+  }
+
+  /// Returns the active semantic feedback adapter for this subtree.
+  static GlassFeedback feedbackOf(BuildContext context) {
+    return of(context).feedback;
+  }
+
+  /// Base text style for overlay subtrees so text never inherits debug
+  /// underlines when mounted directly in an `OverlayEntry` or `PopupRoute`.
+  static TextStyle defaultTextStyleOf(BuildContext context, {Color? color}) {
+    final isDark = brightnessOf(context) == Brightness.dark;
+    final base = CupertinoTheme.of(context).textTheme.textStyle;
+    return base.copyWith(
+      color:
+          color ?? (isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B)),
+      decoration: TextDecoration.none,
+    );
   }
 
   @override

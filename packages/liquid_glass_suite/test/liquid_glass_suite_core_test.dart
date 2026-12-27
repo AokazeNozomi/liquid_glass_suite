@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,12 +9,14 @@ Widget _harness({
   GlassThemeData theme = const GlassThemeData(),
   bool highContrast = false,
   bool disableAnimations = false,
+  bool reduceMotion = false,
 }) {
   return MediaQuery(
     data: MediaQueryData(
       size: const Size(800, 600),
       highContrast: highContrast,
       disableAnimations: disableAnimations,
+      reduceMotion: reduceMotion,
     ),
     child: MaterialApp(
       theme: ThemeData(brightness: brightness),
@@ -26,68 +29,62 @@ Widget _harness({
 }
 
 void main() {
-  group('GlassPresets', () {
-    test('clear dark chrome matches smoked-crystal parameters', () {
-      final spec = GlassPresets.resolve(
-        brightness: Brightness.dark,
-        profile: GlassOpticalProfile.clear,
-        role: GlassSurfaceRole.chrome,
-      );
-      expect(spec.settings.frost, 4.5);
-      expect(spec.settings.refractionHeight, 20.0);
-      expect(spec.settings.refractionAmount, 54.0);
-      expect(spec.settings.refractionFitsShape, isTrue);
-      expect(spec.settings.dispersion, -0.05);
-      expect(spec.appearance.tint, const Color(0x66101218));
-      expect(spec.shadows.single.blurRadius, 20);
-      expect(spec.shadows.single.offset, const Offset(0, 6));
-    });
+  tearDown(() => GlassRuntime.resetForTesting());
 
-    test('clear light chrome matches luminous-crystal parameters', () {
-      final spec = GlassPresets.resolve(
+  group('GlassPresets', () {
+    test('regular and clear match ios27 curves with zero dispersion and respond to tintAmount', () {
+      final regDark0 = GlassPresets.resolve(
+        brightness: Brightness.dark,
+        profile: GlassOpticalProfile.regular,
+        role: GlassSurfaceRole.chrome,
+        tintAmount: 0.0,
+      );
+      final regDarkMid = GlassPresets.resolve(
+        brightness: Brightness.dark,
+        profile: GlassOpticalProfile.regular,
+        role: GlassSurfaceRole.chrome,
+        tintAmount: 0.5,
+      );
+      final regDark1 = GlassPresets.resolve(
+        brightness: Brightness.dark,
+        profile: GlassOpticalProfile.regular,
+        role: GlassSurfaceRole.chrome,
+        tintAmount: 1.0,
+      );
+
+      expect(
+        regDark0.settings,
+        LiquidGlassSettings.ios27Regular(brightness: Brightness.dark, tintAmount: 0.0),
+      );
+      expect(
+        regDark0.appearance,
+        LiquidGlassAppearance.ios27RegularDark(),
+      );
+      expect(regDark0.settings.dispersion, 0.0);
+      expect(regDarkMid.settings.frost, greaterThan(regDark0.settings.frost));
+      expect(regDark1.settings.frost, greaterThan(regDarkMid.settings.frost));
+
+      final clear0 = GlassPresets.resolve(
         brightness: Brightness.light,
         profile: GlassOpticalProfile.clear,
         role: GlassSurfaceRole.chrome,
+        tintAmount: 0.0,
       );
-      expect(spec.settings.frost, 4.5);
-      expect(spec.settings.refractionHeight, 20.0);
-      expect(spec.settings.refractionAmount, 54.0);
-      expect(spec.settings.dispersion, -0.04);
-      expect(spec.appearance.tint, const Color(0x58FFFFFF));
-      expect(spec.shadows.single.blurRadius, 18);
-      expect(spec.shadows.single.offset, const Offset(0, 5));
-    });
-
-    test('clear roles scale frost and refraction properly', () {
-      final sidebar = GlassPresets.resolve(
-        brightness: Brightness.dark,
+      final clear1 = GlassPresets.resolve(
+        brightness: Brightness.light,
         profile: GlassOpticalProfile.clear,
-        role: GlassSurfaceRole.sidebar,
+        role: GlassSurfaceRole.chrome,
+        tintAmount: 1.0,
       );
-      final popover = GlassPresets.resolve(
-        brightness: Brightness.dark,
-        profile: GlassOpticalProfile.clear,
-        role: GlassSurfaceRole.popover,
+      expect(
+        clear0.settings,
+        LiquidGlassSettings.ios27Clear(tintAmount: 0.0),
       );
-      final sheet = GlassPresets.resolve(
-        brightness: Brightness.dark,
-        profile: GlassOpticalProfile.clear,
-        role: GlassSurfaceRole.sheet,
-      );
-      final dialog = GlassPresets.resolve(
-        brightness: Brightness.dark,
-        profile: GlassOpticalProfile.clear,
-        role: GlassSurfaceRole.dialog,
-      );
-      expect(sidebar.settings.frost, 8.0);
-      expect(sidebar.settings.refractionHeight, 22.0);
-      expect(sidebar.settings.refractionAmount, 58.0);
-      expect(popover.settings.frost, 9.0);
-      expect(popover.settings.refractionAmount, 56.0);
-      expect(sheet.settings.frost, 11.0);
-      expect(sheet.settings.refractionAmount, 60.0);
-      expect(dialog.settings.frost, 11.0);
-      expect(dialog.appearance.tint, sheet.appearance.tint);
+      expect(clear0.appearance, LiquidGlassAppearance.ios27Clear());
+      expect(clear0.settings.dispersion, 0.0);
+      expect(clear0.settings.refractionFitsShape, isFalse);
+      expect(clear0.settings.frost, 0.0);
+      expect(clear1.settings.frost, greaterThan(clear0.settings.frost));
     });
 
     test('clearLens stays identical across clear and regular profiles', () {
@@ -102,34 +99,12 @@ void main() {
         role: GlassSurfaceRole.clearLens,
       );
       expect(a, b);
-      expect(a.settings.frost, 0.2);
-      expect(a.settings.refractionHeight, 11.5);
-      expect(a.settings.refractionAmount, 26.0);
+      expect(a.settings.frost, 0.0);
+      expect(a.settings.refractionHeight, 12.0);
+      expect(a.settings.refractionAmount, 28.0);
       expect(a.settings.refractionFitsShape, isFalse);
-      expect(a.settings.highlight, 1.05);
-    });
-
-    test('regular profile uses ios27Regular settings and appearance', () {
-      final dark = GlassPresets.resolve(
-        brightness: Brightness.dark,
-        profile: GlassOpticalProfile.regular,
-        role: GlassSurfaceRole.popover,
-      );
-      final light = GlassPresets.resolve(
-        brightness: Brightness.light,
-        profile: GlassOpticalProfile.regular,
-        role: GlassSurfaceRole.sheet,
-      );
-      expect(dark.settings.frost, 9.0);
-      expect(
-        dark.appearance.colorModel,
-        LiquidGlassAppearance.ios27RegularDark().colorModel,
-      );
-      expect(light.settings.frost, 11.0);
-      expect(
-        light.appearance.colorModel,
-        LiquidGlassAppearance.ios27RegularLight().colorModel,
-      );
+      expect(a.settings.dispersion, 0.0);
+      expect(a.settings.highlight, 1.0);
     });
 
     test('tintOverride blends opaque colors and preserves translucent alpha', () {
@@ -153,72 +128,145 @@ void main() {
       expect(darkOpaque.appearance.tint.a, closeTo(0.56, 0.005));
       expect(lightOpaque.appearance.tint.a, closeTo(0.80, 0.005));
       expect(keptAlpha.appearance.tint.a, closeTo(translucent.a, 0.005));
+      expect(darkOpaque.opaqueFillColor.a, 1.0);
+      expect(lightOpaque.opaqueFillColor.a, 1.0);
+      expect(keptAlpha.opaqueFillColor.a, 1.0);
     });
 
-    test('reduceTransparency raises appearance opacity', () {
+    test('highContrast strengthens contour and border independently of reduceTransparency', () {
       final normal = GlassPresets.resolve(
         brightness: Brightness.dark,
-        profile: GlassOpticalProfile.clear,
+        profile: GlassOpticalProfile.regular,
+        highContrast: false,
+        reduceTransparency: false,
       );
-      final reduced = GlassPresets.resolve(
+      final hc = GlassPresets.resolve(
         brightness: Brightness.dark,
-        profile: GlassOpticalProfile.clear,
+        profile: GlassOpticalProfile.regular,
+        highContrast: true,
+        reduceTransparency: false,
+      );
+      expect(hc.borderWidth, 1.0);
+      expect(normal.borderWidth, 0.5);
+      expect(hc.settings.contourStrength, greaterThan(normal.settings.contourStrength));
+      expect(hc.appearance.tint, normal.appearance.tint);
+    });
+
+    test('reduceTransparency provides opaque fallback fills per role', () {
+      final chromeDark = GlassPresets.resolve(
+        brightness: Brightness.dark,
+        profile: GlassOpticalProfile.regular,
+        role: GlassSurfaceRole.chrome,
         reduceTransparency: true,
       );
-      final reducedRegular = GlassPresets.resolve(
+      final sheetLight = GlassPresets.resolve(
         brightness: Brightness.light,
         profile: GlassOpticalProfile.regular,
+        role: GlassSurfaceRole.sheet,
         reduceTransparency: true,
       );
-      expect(reduced.appearance.tint.a, greaterThan(normal.appearance.tint.a));
-      expect(reducedRegular.appearance.tint.a, greaterThan(0.85));
+      expect(chromeDark.opaqueFillColor.a, 1.0);
+      expect(sheetLight.opaqueFillColor.a, 1.0);
+      expect(chromeDark.opaqueFillColor, isNot(sheetLight.opaqueFillColor));
     });
   });
 
-  group('GlassTheme & InheritedGlassSurfaceStyle', () {
-    testWidgets('propagates profile, surface style, and accessibility flags',
-        (tester) async {
-      GlassThemeData? resolvedTheme;
-      GlassSurfaceStyle? defaultStyle;
-      GlassSurfaceStyle? overriddenStyle;
+  group('GlassTheme, GlassRuntime & InheritedGlassSurfaceStyle', () {
+    testWidgets('separates highContrast, reduceTransparency, and reduceMotion flags', (
+      tester,
+    ) async {
       bool? reduceTransparency;
+      bool? highContrast;
       bool? reduceMotion;
 
       await tester.pumpWidget(
         _harness(
-          theme: const GlassThemeData(
-            profile: GlassOpticalProfile.regular,
-            accentColor: Color(0xFFFF453A),
-          ),
           highContrast: true,
-          disableAnimations: true,
+          disableAnimations: false,
+          reduceMotion: true,
           child: Builder(
             builder: (context) {
-              resolvedTheme = GlassTheme.of(context);
-              defaultStyle = InheritedGlassSurfaceStyle.of(context);
               reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+              highContrast = GlassTheme.highContrastOf(context);
               reduceMotion = GlassTheme.reduceMotionOf(context);
-              return InheritedGlassSurfaceStyle(
-                surfaceStyle: GlassSurfaceStyle.solid,
-                child: Builder(
-                  builder: (innerContext) {
-                    overriddenStyle =
-                        InheritedGlassSurfaceStyle.of(innerContext);
-                    return const SizedBox.shrink();
-                  },
-                ),
-              );
+              return const SizedBox.shrink();
             },
           ),
         ),
       );
-
-      expect(resolvedTheme?.profile, GlassOpticalProfile.regular);
-      expect(resolvedTheme?.accentColor, const Color(0xFFFF453A));
-      expect(defaultStyle, GlassSurfaceStyle.glass);
-      expect(overriddenStyle, GlassSurfaceStyle.solid);
-      expect(reduceTransparency, isTrue);
+      expect(reduceTransparency, isFalse);
+      expect(highContrast, isTrue);
       expect(reduceMotion, isTrue);
+
+      await tester.pumpWidget(
+        _harness(
+          highContrast: false,
+          disableAnimations: true,
+          reduceMotion: false,
+          theme: const GlassThemeData(reduceTransparency: true),
+          child: Builder(
+            builder: (context) {
+              reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+              highContrast = GlassTheme.highContrastOf(context);
+              reduceMotion = GlassTheme.reduceMotionOf(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(reduceTransparency, isTrue);
+      expect(highContrast, isFalse);
+      expect(reduceMotion, isTrue);
+    });
+
+    testWidgets('brightnessOf resolves from CupertinoApp, MaterialApp, and explicit override', (
+      tester,
+    ) async {
+      Brightness? cupertinoBrightness;
+      Brightness? explicitBrightness;
+
+      await tester.pumpWidget(
+        CupertinoApp(
+          theme: const CupertinoThemeData(brightness: Brightness.dark),
+          home: GlassTheme(
+            data: const GlassThemeData(),
+            child: Builder(
+              builder: (context) {
+                cupertinoBrightness = GlassTheme.brightnessOf(context);
+                return GlassTheme(
+                  data: const GlassThemeData(brightness: Brightness.light),
+                  child: Builder(
+                    builder: (inner) {
+                      explicitBrightness = GlassTheme.brightnessOf(inner);
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      expect(cupertinoBrightness, Brightness.dark);
+      expect(explicitBrightness, Brightness.light);
+    });
+
+    test('GlassRuntime.resetForTesting updates backend state cleanly', () {
+      GlassRuntime.resetForTesting(
+        backend: GlassRenderBackend.nativeGpu,
+      );
+      expect(GlassRuntime.backend, GlassRenderBackend.nativeGpu);
+      expect(GlassRuntime.isNativeGpuReady, isTrue);
+      expect(GlassRuntime.fallbackReason, isNull);
+
+      GlassRuntime.resetForTesting(
+        backend: GlassRenderBackend.fakeGlass,
+        fallbackReason: 'Missing GPU bundle',
+      );
+      expect(GlassRuntime.backend, GlassRenderBackend.fakeGlass);
+      expect(GlassRuntime.isNativeGpuReady, isFalse);
+      expect(GlassRuntime.fallbackReason, 'Missing GPU bundle');
     });
   });
 
@@ -283,8 +331,9 @@ void main() {
       expect(tail.triggerWidthProgress, closeTo(1.0, 1e-6));
     });
 
-    testWidgets('GlassMorphController opens, closes, and resets cleanly',
-        (tester) async {
+    testWidgets('GlassMorphController opens, closes, and resets cleanly', (
+      tester,
+    ) async {
       final controller = GlassMorphController(
         vsync: const TestVSync(),
         speed: MorphSpeed.fast,
@@ -312,8 +361,9 @@ void main() {
   });
 
   group('GlassMaterialize', () {
-    testWidgets('uses LiquidGlassVisibility without wrapping glass in Opacity',
-        (tester) async {
+    testWidgets('uses LiquidGlassVisibility without wrapping glass in Opacity', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _harness(
           child: const GlassMaterialize(
@@ -375,8 +425,9 @@ void main() {
   });
 
   group('GlassScrollEdgeEffect', () {
-    testWidgets('renders zero blur/scrim at offset 0 and ramps on scroll',
-        (tester) async {
+    testWidgets('renders zero blur/scrim at offset 0 and ramps on scroll', (
+      tester,
+    ) async {
       final controller = ScrollController();
       addTearDown(controller.dispose);
 
@@ -406,11 +457,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(BackdropFilter), findsNothing);
     });
+
+    testWidgets('degrades to soft blur-free edge under reduceTransparency', (
+      tester,
+    ) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        _harness(
+          theme: const GlassThemeData(reduceTransparency: true),
+          child: GlassScrollEdgeEffect(
+            fadeBottom: false,
+            child: ListView.builder(
+              controller: controller,
+              itemCount: 40,
+              itemBuilder: (_, index) => SizedBox(
+                height: 60,
+                child: Text('Row $index'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      controller.jumpTo(40);
+      await tester.pumpAndSettle();
+      expect(find.byType(BackdropFilter), findsNothing);
+    });
   });
 
   group('GlassContainer & GlassButton family', () {
-    testWidgets('GlassContainer renders shader-free DecoratedBox in solid mode',
-        (tester) async {
+    testWidgets('GlassContainer renders shader-free DecoratedBox in solid mode', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _harness(
           child: const InheritedGlassSurfaceStyle(
@@ -429,8 +509,27 @@ void main() {
       expect(find.text('Solid Well'), findsOneWidget);
     });
 
-    testWidgets('GlassContainer renders LiquidGlass inside GlassLayer',
-        (tester) async {
+    testWidgets('GlassContainer renders opaque surface without LiquidGlass under reduceTransparency', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _harness(
+          theme: const GlassThemeData(reduceTransparency: true),
+          child: const GlassContainer(
+            width: 120,
+            height: 44,
+            child: Text('Opaque Surface'),
+          ),
+        ),
+      );
+
+      expect(find.byType(LiquidGlass), findsNothing);
+      expect(find.text('Opaque Surface'), findsOneWidget);
+    });
+
+    testWidgets('GlassContainer renders LiquidGlass inside GlassLayer', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _harness(
           child: const GlassLayer(
@@ -449,8 +548,9 @@ void main() {
       expect(find.text('Glass Card'), findsOneWidget);
     });
 
-    testWidgets('GlassButton, GlassButton.custom, GlassIconButton handle taps',
-        (tester) async {
+    testWidgets('GlassButton, GlassButton.custom, GlassIconButton handle taps', (
+      tester,
+    ) async {
       var taps = 0;
       var customTaps = 0;
       var iconTaps = 0;
@@ -461,17 +561,14 @@ void main() {
             fake: true,
             child: Column(
               children: [
-                GlassButton(
-                  label: 'Save',
-                  onTap: () => taps++,
-                ),
+                GlassButton(label: 'Save', onTap: () => taps++),
                 GlassButton.custom(
                   style: GlassButtonStyle.prominent,
                   onTap: () => customTaps++,
                   child: const Text('Create Box'),
                 ),
                 GlassIconButton(
-                  icon: const Icon(Icons.lock),
+                  icon: const Icon(CupertinoIcons.lock),
                   tooltip: 'Lock',
                   onPressed: () => iconTaps++,
                 ),
@@ -483,7 +580,7 @@ void main() {
 
       await tester.tap(find.text('Save'));
       await tester.tap(find.text('Create Box'));
-      await tester.tap(find.byIcon(Icons.lock));
+      await tester.tap(find.byIcon(CupertinoIcons.lock));
       await tester.pumpAndSettle();
 
       expect(taps, 1);
@@ -491,8 +588,9 @@ void main() {
       expect(iconTaps, 1);
     });
 
-    testWidgets('GlassButtonGroup.icons shares one glass capsule and dispatches taps',
-        (tester) async {
+    testWidgets('GlassButtonGroup.icons shares one glass capsule and dispatches taps', (
+      tester,
+    ) async {
       var shareCount = 0;
       var deleteCount = 0;
 
@@ -503,12 +601,12 @@ void main() {
             child: GlassButtonGroup.icons(
               items: [
                 GlassButtonGroupItem(
-                  icon: const Icon(Icons.share),
+                  icon: const Icon(CupertinoIcons.share),
                   label: 'Share',
                   onPressed: () => shareCount++,
                 ),
                 GlassButtonGroupItem(
-                  icon: const Icon(Icons.delete),
+                  icon: const Icon(CupertinoIcons.delete),
                   label: 'Delete',
                   isSelected: true,
                   onPressed: () => deleteCount++,
@@ -519,10 +617,9 @@ void main() {
         ),
       );
 
-      // Single glass container surface — never glass stacked on glass.
       expect(find.byType(LiquidGlass), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.share));
-      await tester.tap(find.byIcon(Icons.delete));
+      await tester.tap(find.byIcon(CupertinoIcons.share));
+      await tester.tap(find.byIcon(CupertinoIcons.delete));
       await tester.pumpAndSettle();
 
       expect(shareCount, 1);

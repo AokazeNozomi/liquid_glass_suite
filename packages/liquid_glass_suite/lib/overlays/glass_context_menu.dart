@@ -1,14 +1,16 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
-import 'package:material_ui/material_ui.dart';
 
+import '../feedback/glass_feedback.dart';
 import '../motion/liquid_morph_physics.dart';
 import '../theme/glass_layer.dart';
 import '../theme/glass_presets.dart';
 import '../theme/glass_theme.dart';
+import 'glass_anchored_overlay.dart';
 import 'glass_morph_overlay.dart';
 
 /// Descriptor for one action inside a [GlassContextMenu].
@@ -68,9 +70,9 @@ class GlassContextMenu extends StatefulWidget {
 class _GlassContextMenuState extends State<GlassContextMenu>
     with SingleTickerProviderStateMixin {
   final GlobalKey _anchorKey = GlobalKey();
+  final GlassAnchoredOverlaySession _overlay = GlassAnchoredOverlaySession();
   late final GlassMorphController _morph = GlassMorphController(vsync: this);
 
-  OverlayEntry? _overlayEntry;
   bool _isOpen = false;
   Rect _anchorRect = Rect.zero;
   Rect _menuRect = Rect.zero;
@@ -83,31 +85,31 @@ class _GlassContextMenuState extends State<GlassContextMenu>
 
   @override
   void dispose() {
-    _removeOverlay();
+    _overlay.dispose();
     _morph.removeListener(_onMorphTick);
     _morph.dispose();
     super.dispose();
   }
 
   void _onMorphTick() {
-    if (_morph.isClosing && !_morph.isShowing && _overlayEntry != null) {
-      _removeOverlay();
+    if (_morph.isClosing && !_morph.isShowing && _overlay.isAttached) {
+      _overlay.remove();
       if (mounted) setState(() {});
     }
   }
 
   void _open({Offset? pointerGlobal}) {
     if (widget.actions.isEmpty) return;
-    final box = _anchorKey.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
-    final overlay = Overlay.of(context, rootOverlay: true);
-    final overlayBox = overlay.context.findRenderObject() as RenderBox?;
-    if (overlayBox == null || !overlayBox.hasSize) return;
+    final anchor = GlassAnchoredOverlaySession.measureAnchor(
+      context: context,
+      triggerKey: _anchorKey,
+      useRootOverlay: true,
+    );
+    if (anchor == null) return;
 
-    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlayBox);
-    _anchorRect = topLeft & box.size;
-
-    final screenPadding = MediaQuery.paddingOf(context) + const EdgeInsets.all(14);
+    _anchorRect = anchor.triggerRect;
+    final screenPadding =
+        MediaQuery.paddingOf(context) + const EdgeInsets.all(14);
     final estHeight = widget.actions.length * 44.0 + 16.0;
     final anchorForMenu = pointerGlobal != null
         ? Rect.fromCenter(center: pointerGlobal, width: 8, height: 8)
@@ -115,7 +117,7 @@ class _GlassContextMenuState extends State<GlassContextMenu>
 
     _menuRect = resolveMorphTargetRect(
       triggerRect: anchorForMenu,
-      viewportSize: overlayBox.size,
+      viewportSize: anchor.viewportSize,
       width: widget.menuWidth,
       height: estHeight,
       screenPadding: screenPadding,
@@ -123,43 +125,42 @@ class _GlassContextMenuState extends State<GlassContextMenu>
       gap: 10.0,
     );
 
-    HapticFeedback.mediumImpact();
+    GlassTheme.feedbackOf(context).trigger(GlassFeedbackKind.impactMedium);
     _morph.setDisableAnimations(GlassTheme.reduceMotionOf(context));
     _isOpen = true;
-    _removeOverlay();
-    _overlayEntry = OverlayEntry(builder: _buildOverlay);
-    overlay.insert(_overlayEntry!);
+    _overlay.insert(overlay: anchor.overlay, builder: _buildOverlay);
     _morph.open();
     widget.onOpen?.call();
     if (mounted) setState(() {});
   }
 
   void _close([VoidCallback? after]) {
-    if (!_isOpen && _overlayEntry == null) return;
+    if (!_isOpen && !_overlay.isAttached) return;
     _isOpen = false;
     _morph.setDisableAnimations(GlassTheme.reduceMotionOf(context));
     _morph.close();
     if (!_morph.isShowing) {
-      _removeOverlay();
+      _overlay.remove();
     }
     widget.onClose?.call();
     after?.call();
     if (mounted) setState(() {});
   }
 
-  void _removeOverlay() {
-    _overlayEntry?.remove();
-    _overlayEntry = null;
-  }
-
   Widget _buildOverlay(BuildContext overlayContext) {
-    final brightness = Theme.of(context).brightness;
+    final brightness = GlassTheme.brightnessOf(context);
     final isDark = brightness == Brightness.dark;
+    final theme = GlassTheme.of(context);
+    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final highContrast = GlassTheme.highContrastOf(context);
+    final baseTextStyle = GlassTheme.defaultTextStyleOf(context);
     final spec = GlassPresets.resolve(
       brightness: brightness,
-      profile: GlassTheme.of(context).profile,
+      profile: theme.profile,
       role: GlassSurfaceRole.popover,
-      reduceTransparency: GlassTheme.reduceTransparencyOf(context),
+      tintAmount: theme.tintAmount,
+      reduceTransparency: reduceTransparency,
+      highContrast: highContrast,
     );
 
     final finalDx = _menuRect.center.dx - _anchorRect.center.dx;
@@ -169,13 +170,17 @@ class _GlassContextMenuState extends State<GlassContextMenu>
       targetSize: _menuRect.size,
     );
 
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): _close,
-      },
-      child: Focus(
-        autofocus: true,
-        child: AnimatedBuilder(
+    const cardShape = LiquidRoundedSuperellipse(borderRadius: 24);
+
+    return GlassTheme(
+      data: theme,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): _close,
+        },
+        child: Focus(
+          autofocus: true,
+          child: AnimatedBuilder(
           animation: _morph,
           builder: (context, _) {
             final t = _morph.value.clamp(0.0, 1.0);
@@ -191,11 +196,76 @@ class _GlassContextMenuState extends State<GlassContextMenu>
                 .withValues(alpha: (isDark ? 0.32 : 0.16) * t);
             final previewScale = ui.lerpDouble(1.0, 1.03, t)!;
 
-            final cardLeft =
-                ui.lerpDouble(_anchorRect.center.dx - _menuRect.width / 2, _menuRect.left, state.pathT.clamp(0.0, 1.1))!;
-            final cardTop =
-                ui.lerpDouble(_anchorRect.center.dy - _menuRect.height / 2, _menuRect.top, state.pathT.clamp(0.0, 1.1))!;
-            final cardScale = ui.lerpDouble(0.76, 1.0, state.sizeT.clamp(0.0, 1.04))!;
+            final cardLeft = ui.lerpDouble(
+              _anchorRect.center.dx - _menuRect.width / 2,
+              _menuRect.left,
+              state.pathT.clamp(0.0, 1.1),
+            )!;
+            final cardTop = ui.lerpDouble(
+              _anchorRect.center.dy - _menuRect.height / 2,
+              _menuRect.top,
+              state.pathT.clamp(0.0, 1.1),
+            )!;
+            final cardScale = ui.lerpDouble(
+              0.76,
+              1.0,
+              state.sizeT.clamp(0.0, 1.04),
+            )!;
+
+            final cardInner = InheritedGlassSurfaceStyle(
+              surfaceStyle: GlassSurfaceStyle.solid,
+              child: DefaultTextStyle(
+                style: baseTextStyle,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final action in widget.actions)
+                        _ContextActionRow(
+                          action: action,
+                          isDark: isDark,
+                          onTap: () => _close(action.onPressed),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+
+            final Widget actionCard = reduceTransparency
+                ? Opacity(
+                    opacity: state.platterOpacity.clamp(0.0, 1.0),
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        shape: cardShape.copyWith(
+                          side: BorderSide(
+                            color: spec.borderColor,
+                            width: spec.borderWidth,
+                          ),
+                        ),
+                        color: spec.opaqueFillColor,
+                        shadows: spec.shadows,
+                      ),
+                      child: ClipPath(
+                        clipper: const ShapeBorderClipper(shape: cardShape),
+                        child: cardInner,
+                      ),
+                    ),
+                  )
+                : GlassLayer(
+                    role: GlassSurfaceRole.popover,
+                    child: LiquidGlassVisibility(
+                      visibility: state.platterOpacity.clamp(0.0, 1.0),
+                      child: LiquidGlass(
+                        shape: cardShape,
+                        appearance: spec.appearance,
+                        shadows: spec.shadows,
+                        child: cardInner,
+                      ),
+                    ),
+                  );
 
             return Stack(
               fit: StackFit.expand,
@@ -204,13 +274,15 @@ class _GlassContextMenuState extends State<GlassContextMenu>
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _close,
-                    child: BackdropFilter(
-                      filter: ui.ImageFilter.blur(
-                        sigmaX: math.max(0.001, scrimSigma),
-                        sigmaY: math.max(0.001, scrimSigma),
-                      ),
-                      child: ColoredBox(color: scrimColor),
-                    ),
+                    child: reduceTransparency
+                        ? ColoredBox(color: scrimColor)
+                        : BackdropFilter(
+                            filter: ui.ImageFilter.blur(
+                              sigmaX: math.max(0.001, scrimSigma),
+                              sigmaY: math.max(0.001, scrimSigma),
+                            ),
+                            child: ColoredBox(color: scrimColor),
+                          ),
                   ),
                 ),
                 Positioned(
@@ -221,8 +293,8 @@ class _GlassContextMenuState extends State<GlassContextMenu>
                   child: IgnorePointer(
                     child: Transform.scale(
                       scale: previewScale,
-                      child: Material(
-                        type: MaterialType.transparency,
+                      child: DefaultTextStyle(
+                        style: baseTextStyle,
                         child: widget.child,
                       ),
                     ),
@@ -236,41 +308,7 @@ class _GlassContextMenuState extends State<GlassContextMenu>
                     child: Transform.scale(
                       scale: cardScale,
                       alignment: Alignment.topLeft,
-                      child: GlassLayer(
-                        role: GlassSurfaceRole.popover,
-                        child: LiquidGlassVisibility(
-                          visibility: state.platterOpacity.clamp(0.0, 1.0),
-                          child: LiquidGlass(
-                            shape: const LiquidRoundedSuperellipse(
-                              borderRadius: 24,
-                            ),
-                            appearance: spec.appearance,
-                            shadows: spec.shadows,
-                            child: InheritedGlassSurfaceStyle(
-                              surfaceStyle: GlassSurfaceStyle.solid,
-                              child: Material(
-                                type: MaterialType.transparency,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(8),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      for (final action in widget.actions)
-                                        _ContextActionRow(
-                                          action: action,
-                                          isDark: isDark,
-                                          onTap: () => _close(action.onPressed),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                      child: actionCard,
                     ),
                   ),
               ],
@@ -278,6 +316,7 @@ class _GlassContextMenuState extends State<GlassContextMenu>
           },
         ),
       ),
+    ),
     );
   }
 
@@ -309,11 +348,13 @@ class _ContextActionRow extends StatefulWidget {
 }
 
 class _ContextActionRowState extends State<_ContextActionRow> {
+  static const Color _transparent = Color(0x00000000);
   bool _hovered = false;
   bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = GlassTheme.reduceMotionOf(context);
     final fg = widget.action.isDestructive
         ? const Color(0xFFFF453A)
         : (widget.isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B));
@@ -321,7 +362,7 @@ class _ContextActionRowState extends State<_ContextActionRow> {
         ? (widget.isDark ? const Color(0x28FFFFFF) : const Color(0x18000000))
         : (_hovered
             ? (widget.isDark ? const Color(0x18FFFFFF) : const Color(0x0E000000))
-            : Colors.transparent);
+            : _transparent);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -334,7 +375,9 @@ class _ContextActionRowState extends State<_ContextActionRow> {
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 90),
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 90),
           constraints: const BoxConstraints(minHeight: 42),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: ShapeDecoration(
@@ -359,6 +402,7 @@ class _ContextActionRowState extends State<_ContextActionRow> {
                     fontWeight: FontWeight.w500,
                     letterSpacing: -0.15,
                     color: fg,
+                    decoration: TextDecoration.none,
                   ),
                   child: widget.action.child,
                 ),

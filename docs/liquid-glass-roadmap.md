@@ -1,36 +1,60 @@
 # Liquid Glass port roadmap
 
-Target complete parity with Apple's component styling, optics, motion, gestures and feedback. Verify each dimension against the same Apple OS build and device. Keep unmeasured differences visible. Start on iPhone, extend to iPad and Mac, then document behavior on other Flutter platforms.
+Canonical parity target: **iOS 27.2** on iPhone, extending to iPadOS 27.2 and macOS 27, with documented fallback behavior on web, Android, and other Flutter platforms. Verify each dimension against the same Apple OS build and device, keeping unmeasured differences visible.
 
-## Pass 1 — Foundations
+`liquid_glass_suite` is the Cupertino/widgets-based Apple Liquid Glass design system (zero runtime `material_ui` dependency). `adaptive_fold_kit`, `liquid_glass_media`, and `manga_reader_kit` are downstream kits built on its verified shared primitives.
+
+## Completed baseline
 
 ### M0 — Catalog and publication
 
-Keep Widgetbook in a private Flutter workspace application consuming all four packages. Generate navigation from annotated use cases. Run the same widgets on web and native targets. Identify fallback rendering in the preview and warm shaders before mounting. Build metadata and web assets on CI, publish main as the Cloud baseline, then verify a trusted pull request against that baseline. Fork builds must work without upload credentials.
-
-Acceptance requires successful web and native builds, a visible main build and a PR comparison. A web snapshot only covers FakeGlass. Record native rendering separately.
+Private Flutter workspace application (`apps/widgetbook`) consuming all four packages, with generated navigation, deterministic web and native targets, and GitHub Actions CI/Cloud publication (baseline PR #1, PR visual comparison PR #2). Fork and Dependabot builds run without upload credentials. Web snapshots cover `FakeGlass` only; native Flutter GPU rendering is verified separately.
 
 ### M1 — Inventory and regression coverage
 
-Catalog the exported visual widgets including presentations, motion, folded layouts, media and reading controls. Exercise inherited scopes in context. Use deterministic local data, light and dark appearances, a shared backdrop selector, viewport and text scaling. Include primary states and exclude gesture-only demonstrations and tuning playgrounds from Cloud snapshots. Check generated cases for rendering errors and document accessibility gaps and renderer limitations in the catalog guide.
+63 exported widget types across 67 use cases (55 included in Light and Dark Cloud configurations; gesture-only demos, transient presentations, and tuning playgrounds excluded). Includes deterministic local fixtures, backdrop selector, viewport/text scaling, and automated preview rendering tests.
 
-### M2 — Native references
+## Pass 1 — Core architecture and optics foundations
 
-Build matched SwiftUI and UIKit scenes. Use stable catalog paths to identify scenarios. Record OS build, device, scale, refresh rate, accessibility, backdrop, input sequence and animation time in reference manifests. Store large recordings outside Git. Compare repeated native captures to establish measurement noise before setting tolerances. Compare geometry, refraction, edge highlights, foreground contrast, motion trajectories, input latency and frame pacing separately. Validate haptic timing and feel on physical hardware.
+### M2 — Shared foundations
 
-### M3 — Correct shared foundations
+- Enable `FLTEnableFlutterGPU`, `FLTEnableImpeller`, and `FLTEnableWideGamut` (plus iOS `wantsExtendedDynamicRangeContent`) on `apps/widgetbook` native runners and report truthful runtime backend status via `GlassRuntime`.
+- Align `GlassPresets` and `GlassThemeData` with `liquid_glass_renderer` fitted iOS 27 curves (`regular`, true Apple `clear`, `tintAmount` Clear↔Tinted slider, floor-eligible frost, `0` default dispersion, optional `brightness`).
+- Separate `reduceTransparency` (degrades to opaque shader-free surfaces with zero blur, not `FakeGlass`), `highContrast` (stronger borders and contour), and `reduceMotion` (honors both `MediaQueryData.reduceMotion` and `MediaQueryData.disableAnimations`).
+- Remove `material_ui` from `liquid_glass_suite` runtime dependencies in favor of `cupertino_ui` and `cupertino_icons`; verify compatibility in both `CupertinoApp` and `MaterialApp`.
+- Curate the `liquid_glass_renderer` re-export in `liquid_glass_suite.dart` (`show` clause hiding internal, debug, and experimental symbols).
+- Introduce injectable semantic feedback (`GlassFeedback`, `PlatformGlassFeedback`, `NoopGlassFeedback`, `RecordingGlassFeedback`) and remove hardcoded `HapticFeedback.*` calls from `liquid_glass_suite`.
+- Extract shared `GlassLensThumb` (with `LiquidGlassCapture`) for `GlassSwitch`, `GlassSlider`, and `GlassSegmentedControl`, adding slider edge rubber-band stretch and endpoint boundary feedback.
+- Unify anchored overlay lifecycle (anchor measurement, idempotent disposal, Escape handling, focus capture/restoration) across `GlassMenu`, `GlassPopover`, and `GlassContextMenu`, and render opaque reduced-transparency surfaces across all overlays.
 
-Separate contrast, transparency and motion preferences. Calibrate GlassPresets and GlassLayer before changing renderers. Protect renderer types exposed through the public API. Keep gesture ownership in components, map semantic feedback through an injectable platform adapter and remove duplicate caller feedback. Keep route results in Navigator, temporary entries in anchored overlays and animation lifecycle in GlassMorphController. Test interrupted dismissal, anchor disposal, focus restoration and nested navigation.
+## Pass 2 — Thin native iOS 27.2 reference and vertical parity slices
 
-## Pass 2 — Component parity
+### M3 — First five benchmark components
 
-- **M4** Verify button, switch, slider, context menu and floating tab bar against native captures. Cover drag reversal, cancellation, repeated activation, scroll competition, coordinated glass and performance at supported refresh rates. Resolve shared failures before expanding coverage.
-- **M5** Implement navigation stacks, large titles, bars, search, accessories, sidebars and split navigation with interactive transitions.
-- **M6** Complete menus, previews, dialogs, sheets, popovers and inspectors with detents, scroll handoff, keyboard avoidance and focus recovery.
-- **M7** Complete control sizes and roles, text editing, pickers, lists, forms, progress and status components. Include semantics, Dynamic Type, keyboard, pointer and right-to-left scenarios.
-- **M8** Adapt iPad and Mac behavior, verify fallback platforms and migrate foldable, media and reader interactions onto verified shared primitives.
+Build a minimal local Xcode SwiftUI/UIKit reference app targeting the iOS 27.2 Simulator covering `GlassButton`, `GlassSwitch`, `GlassSlider`, `GlassContextMenu`, and the new floating `GlassTabBar`, plus lightweight deterministic capture scripts. Store large recordings outside Git. Measure optical geometry, refraction, rim highlights, contrast, motion trajectories, input latency, and frame pacing separately, and validate haptic feel on physical hardware before expanding coverage.
+
+### M4 — Navigation and chrome
+
+Implement `GlassTabBar` (scroll-minimize and search morph), `GlassNavigationBar`, `GlassToolbar`, large titles, search integration, accessories, sidebars, and split navigation with interactive transitions.
+
+### M5 — Presentations and overlays
+
+Complete `GlassModalSheet` detents and scroll handoff, menus/submenus, context menu previews, dialogs, popovers, and inspectors with keyboard avoidance and focus recovery.
+
+### M6 — Controls, inputs, typography, and symbols
+
+Complete control sizes and roles, SF/Dynamic Type typography tokens, text editing, pickers, lists, forms, progress, and status components across keyboard, pointer, right-to-left, and VoiceOver scenarios.
+
+### M7 — Platform adaptations and downstream kit migration
+
+Adapt iPadOS 27.2 and macOS 27 behavior, document fallback platforms, and migrate `adaptive_fold_kit`, `liquid_glass_media`, and `manga_reader_kit` (including replacing hardcoded `LiquidGlassSettings` in `video_scrubber.dart` and `book_leaf_chrome.dart`) onto verified shared primitives.
 
 ## Pass 3 — Release gates
 
-- **M9** Enforce workspace tests, generation checks, Cloud regression review, device comparisons, gesture and accessibility tests, performance budgets and public API compatibility. Run these checks as each capability lands.
-- **M10** Publish a coverage inventory distinguishing native counterparts from extensions, measured deviations by platform and OS, migration guidance and the stable catalog. Only claim parity for measured scenarios.
+### M8 — Automated verification gates
+
+Enforce workspace tests, catalog generation checks, Cloud visual regression, iOS 27.2 Simulator optical and motion comparisons, gesture and accessibility tests, profile-mode frame budgets, and public API compatibility as each capability lands.
+
+### M9 — Stable release and parity matrix
+
+Publish a coverage inventory distinguishing Apple counterparts from suite extensions, measured deviations by OS and platform, migration guidance, and the stable catalog. Only claim parity for measured scenarios.

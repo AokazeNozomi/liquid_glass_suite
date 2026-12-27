@@ -1,5 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../surfaces/glass_container.dart';
 import '../theme/glass_presets.dart';
@@ -10,10 +10,10 @@ enum GlassButtonStyle {
   /// Standard achromatic translucent glass capsule.
   filled,
 
-  /// Tinted primary action button (selectively sapphire or custom tint).
+  /// Tinted primary action button (selectively accent or custom tint).
   prominent,
 
-  /// Borderless lightweight pressable button with subtle glow on touch.
+  /// Borderless lightweight pressable button with subtle fill on touch.
   plain,
 }
 
@@ -42,8 +42,7 @@ class GlassButton extends StatefulWidget {
     this.semanticLabel,
   });
 
-  /// Custom-content constructor matching Tamalock's capsule CTA and pill
-  /// trigger call sites.
+  /// Custom-content constructor for capsule CTAs and pill triggers.
   const GlassButton.custom({
     super.key,
     required Widget this.child,
@@ -129,13 +128,14 @@ class GlassButton extends StatefulWidget {
 }
 
 class _GlassButtonState extends State<GlassButton> {
+  static const Color _transparent = Color(0x00000000);
   bool _pressed = false;
 
   bool get _interactive => widget.enabled && widget.onTap != null;
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    final brightness = GlassTheme.brightnessOf(context);
     final isDark = brightness == Brightness.dark;
     final theme = GlassTheme.of(context);
     final reduceMotion = GlassTheme.reduceMotionOf(context);
@@ -150,8 +150,8 @@ class _GlassButtonState extends State<GlassButton> {
     };
 
     final fg = widget.style == GlassButtonStyle.prominent
-        ? Colors.white
-        : (isDark ? Colors.white : const Color(0xFF111318));
+        ? CupertinoColors.white
+        : (isDark ? CupertinoColors.white : const Color(0xFF111318));
 
     Widget inner = widget.child ??
         Row(
@@ -176,6 +176,7 @@ class _GlassButtonState extends State<GlassButton> {
                     fontWeight: FontWeight.w600,
                     letterSpacing: -0.2,
                     color: fg,
+                    decoration: TextDecoration.none,
                   ),
                 ),
               ),
@@ -215,14 +216,16 @@ class _GlassButtonState extends State<GlassButton> {
     Widget body;
     if (widget.style == GlassButtonStyle.plain) {
       body = AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 120),
         height: widget.height,
         width: widget.width,
         decoration: ShapeDecoration(
           shape: widget.shape,
           color: _pressed && _interactive
               ? (isDark ? const Color(0x1CFFFFFF) : const Color(0x12000000))
-              : Colors.transparent,
+              : _transparent,
         ),
         child: interactiveContent,
       );
@@ -300,7 +303,7 @@ class GlassIconButton extends StatelessWidget {
   /// Accessibility label for screen readers.
   final String? semanticLabel;
 
-  /// Optional hover/long-press tooltip.
+  /// Optional semantic tooltip description.
   final String? tooltip;
 
   /// Button silhouette shape.
@@ -351,7 +354,7 @@ class GlassIconButton extends StatelessWidget {
     );
 
     if (tooltip != null && tooltip!.isNotEmpty) {
-      button = Tooltip(message: tooltip!, child: button);
+      button = Semantics(tooltip: tooltip!, child: button);
     }
     return button;
   }
@@ -407,7 +410,7 @@ class GlassButtonGroup extends StatelessWidget {
     this.stretch = 0.20,
   });
 
-  /// Convenience constructor matching Tamalock's compact icon-action capsules.
+  /// Convenience constructor for compact icon-action capsules.
   const GlassButtonGroup.icons({
     super.key,
     required this.items,
@@ -462,7 +465,7 @@ class GlassButtonGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
     final reduceMotion = GlassTheme.reduceMotionOf(context);
     final pad = itemPadding ??
         const EdgeInsets.symmetric(horizontal: 12, vertical: 10);
@@ -480,6 +483,7 @@ class GlassButtonGroup extends StatelessWidget {
           padding: pad,
           innerRadius: innerRadius,
           isDark: isDark,
+          reduceMotion: reduceMotion,
         ),
       );
     }
@@ -510,7 +514,8 @@ class GlassButtonGroup extends StatelessWidget {
       child: content,
     );
 
-    if (!reduceMotion && items.any((item) => item.enabled && item.onPressed != null)) {
+    if (!reduceMotion &&
+        items.any((item) => item.enabled && item.onPressed != null)) {
       capsule = LiquidStretch(
         interactionScale: interactionScale,
         stretch: stretch,
@@ -529,6 +534,7 @@ class _GroupItemButton extends StatefulWidget {
     required this.padding,
     required this.innerRadius,
     required this.isDark,
+    required this.reduceMotion,
   });
 
   final GlassButtonGroupItem item;
@@ -536,12 +542,14 @@ class _GroupItemButton extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final double innerRadius;
   final bool isDark;
+  final bool reduceMotion;
 
   @override
   State<_GroupItemButton> createState() => _GroupItemButtonState();
 }
 
 class _GroupItemButtonState extends State<_GroupItemButton> {
+  static const Color _transparent = Color(0x00000000);
   bool _pressed = false;
 
   bool get _interactive => widget.item.enabled && widget.item.onPressed != null;
@@ -555,10 +563,12 @@ class _GroupItemButtonState extends State<_GroupItemButton> {
         widget.isDark ? const Color(0x1EFFFFFF) : const Color(0x14000000);
     final bg = item.isSelected
         ? selectedFill
-        : (_pressed && _interactive ? pressedFill : Colors.transparent);
+        : (_pressed && _interactive ? pressedFill : _transparent);
 
     Widget child = AnimatedContainer(
-      duration: const Duration(milliseconds: 110),
+      duration: widget.reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 110),
       decoration: ShapeDecoration(
         shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.all(Radius.circular(widget.innerRadius)),
@@ -583,6 +593,7 @@ class _GroupItemButtonState extends State<_GroupItemButton> {
       enabled: _interactive,
       selected: item.isSelected,
       label: item.label,
+      tooltip: item.label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _interactive ? item.onPressed : null,
@@ -593,10 +604,6 @@ class _GroupItemButtonState extends State<_GroupItemButton> {
         child: child,
       ),
     );
-
-    if (item.label != null && item.label!.isNotEmpty) {
-      child = Tooltip(message: item.label!, child: child);
-    }
 
     return child;
   }
