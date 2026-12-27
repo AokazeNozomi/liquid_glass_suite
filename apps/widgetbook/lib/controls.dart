@@ -147,12 +147,7 @@ Widget secure(BuildContext context) =>
 Widget picker(BuildContext context) =>
     const SizedBox(width: 320, child: GlassPicker(value: 'English'));
 
-@book.UseCase(
-  name: 'Playground',
-  type: GlassContainer,
-  path: 'Materials',
-  cloudExclude: true,
-)
+@book.UseCase(name: 'Playground', type: GlassContainer, path: 'Materials')
 Widget material(BuildContext context) => GlassContainer(
   profile: context.knobs.object.dropdown(
     label: 'Profile',

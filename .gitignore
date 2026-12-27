@@ -8,3 +8,5 @@ coverage/
 *.iml
 .idea/
 pubspec.lock
+.visual_review/
+apps/widgetbook/test/failures/

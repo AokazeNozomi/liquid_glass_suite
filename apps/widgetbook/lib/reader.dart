@@ -17,12 +17,7 @@ Widget _page(BuildContext context, int index) => ColoredBox(
   child: Center(child: Text('${index + 1}')),
 );
 
-@book.UseCase(
-  name: 'In memory',
-  type: AdaptiveMangaReader,
-  path: 'Reader',
-  cloudExclude: true,
-)
+@book.UseCase(name: 'In memory', type: AdaptiveMangaReader, path: 'Reader')
 Widget reader(BuildContext context) => AdaptiveMangaReader(
   source: MemoryComicPageSource(
     title: 'The crossing',
@@ -97,7 +92,6 @@ class _VerticalRailFixtureState extends State<_VerticalRailFixture> {
   name: 'Page actions',
   type: MangaPageContextMenuHost,
   path: 'Reader',
-  cloudExclude: true,
 )
 Widget pageMenu(BuildContext context) => MangaPageContextMenuHost(
   pageIndex: 1,

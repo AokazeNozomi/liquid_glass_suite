@@ -13,12 +13,7 @@ void main() async {
   runApp(const Catalog());
 }
 
-@book.App(
-  cloudAddonsConfigs: {
-    'Light': [book.ThemeAddonConfig('Light')],
-    'Dark': [book.ThemeAddonConfig('Dark')],
-  },
-)
+@book.App()
 class Catalog extends StatelessWidget {
   const Catalog({super.key, this.initialRoute = '/'});
   final String initialRoute;

@@ -33,22 +33,12 @@ jobs:
         run: |
           dart run build_runner build
           git diff --exit-code -- lib/main.directories.g.dart
-          test -s .dart_tool/build/generated/glass_catalog/lib/main.config.widgetbook.json
       - run: flutter test
+      - name: Upload golden failure diffs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-failures
+          path: apps/widgetbook/test/failures/**
+          if-no-files-found: ignore
       - run: flutter build web --no-wasm-dry-run
-      - name: Prepare Cloud CLI
-        if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
-        run: |
-          dart pub global activate widgetbook_cli 3.15.0
-          # The CLI reads the lock and generated metadata from one directory.
-          ln -s ../../pubspec.lock pubspec.lock
-      - name: Publish Cloud review
-        if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
-        env:
-          WIDGETBOOK_API_KEY: ${{ secrets.WIDGETBOOK_API_KEY }}
-          HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
-          HEAD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          dart pub global run widgetbook_cli:widgetbook cloud build push \
-            --api-key "$WIDGETBOOK_API_KEY" --branch "$HEAD_BRANCH" --commit "$HEAD_COMMIT" \
-            --repository "$GITHUB_REPOSITORY" --actor "$GITHUB_ACTOR"

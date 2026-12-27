@@ -64,12 +64,7 @@ Widget shelves(BuildContext context, {int columns = 3}) =>
         child: Center(child: Text('Vol. ${i + 1}')),
       ),
     );
-@book.UseCase(
-  name: 'Pinch',
-  type: GlassPinchColumnZoom,
-  path: 'Adaptive',
-  cloudExclude: true,
-)
+@book.UseCase(name: 'Pinch', type: GlassPinchColumnZoom, path: 'Adaptive')
 Widget pinch(BuildContext context) => const _PinchFixture();
 
 class _PinchFixture extends StatefulWidget {
