@@ -28,7 +28,14 @@ class GlassColors {
   final Color labelPrimary;
   final Color labelSecondary;
   final Color labelTertiary;
+
+  /// Primary brand accent used for filled prominent surfaces, tracks, and
+  /// active controls paired with white foregrounds.
   final Color accent;
+
+  /// Higher-luminance foreground accent used for active icons, tab labels,
+  /// links, checkmarks, and text cursors rendered directly over translucent
+  /// glass surfaces.
   final Color accentLink;
   final Color destructive;
   final Color cardFill;
@@ -47,7 +54,7 @@ class GlassColors {
     labelSecondary: Color(0xCCFFFFFF),
     labelTertiary: Color(0x99FFFFFF),
     accent: Color(0xFF0091FF),
-    accentLink: Color(0xFF3DA6FF),
+    accentLink: Color(0xFF4CD4FF),
     destructive: Color(0xFFFF453A),
     cardFill: Color(0xFF16181F),
     cardBorder: Color(0x1EFFFFFF),
@@ -97,7 +104,11 @@ class GlassColors {
           ? (isDark ? const Color(0xCCFFFFFF) : const Color(0xB81C1C1E))
           : null,
       accent: accentColor,
-      accentLink: accentColor,
+      accentLink:
+          accentColor ??
+          (highContrast
+              ? (isDark ? const Color(0xFF7AE0FF) : const Color(0xFF0066CC))
+              : null),
       cardBorder: highContrast
           ? (isDark ? const Color(0x52FFFFFF) : const Color(0x40000000))
           : null,

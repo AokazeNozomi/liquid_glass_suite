@@ -631,5 +631,46 @@ void main() {
         expect(focusNode.hasFocus, isTrue);
       },
     );
+
+    testWidgets(
+      'standalone selected GlassMenuItem uses dark accentLink and dims checkmark when disabled',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            const Column(
+              children: [
+                GlassMenuItem(title: 'Enabled', isSelected: true),
+                GlassMenuItem(
+                  title: 'Disabled',
+                  isSelected: true,
+                  enabled: false,
+                ),
+                GlassMenuItem(
+                  title: 'Disabled Destructive',
+                  isSelected: true,
+                  isDestructive: true,
+                  enabled: false,
+                ),
+              ],
+            ),
+            rootBrightness: Brightness.dark,
+            theme: const GlassThemeData(brightness: Brightness.dark),
+          ),
+        );
+        final icons = tester
+            .widgetList<Icon>(find.byIcon(CupertinoIcons.checkmark_alt))
+            .toList();
+        expect(icons, hasLength(3));
+        expect(icons[0].color, GlassColors.dark.accentLink);
+        expect(
+          icons[1].color,
+          GlassColors.dark.accentLink.withValues(alpha: 0.42),
+        );
+        expect(
+          icons[2].color,
+          GlassColors.dark.destructive.withValues(alpha: 0.42),
+        );
+      },
+    );
   });
 }

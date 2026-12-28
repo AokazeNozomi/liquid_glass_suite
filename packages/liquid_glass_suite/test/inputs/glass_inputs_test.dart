@@ -403,5 +403,30 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'GlassSearchBar and GlassTextField use vibrant dark accentLink for cursorColor',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            const Column(
+              children: [
+                GlassSearchBar(placeholder: 'Search'),
+                GlassTextField(placeholder: 'Name'),
+              ],
+            ),
+            rootBrightness: Brightness.dark,
+            theme: const GlassThemeData(brightness: Brightness.dark),
+          ),
+        );
+        final fields = tester
+            .widgetList<CupertinoTextField>(find.byType(CupertinoTextField))
+            .toList();
+        expect(fields, hasLength(2));
+        for (final field in fields) {
+          expect(field.cursorColor, GlassColors.dark.accentLink);
+        }
+      },
+    );
   });
 }

@@ -180,9 +180,18 @@ class _GlassSidebarState<T> extends State<GlassSidebar<T>> {
     widget.onSelected(item.value);
   }
 
+  static const List<Shadow> _darkGlassAccentShadows = [
+    Shadow(color: Color(0x52000000), blurRadius: 4, offset: Offset(0, 0.5)),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final colors = GlassTheme.colorsOf(context);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final selectedIconShadows = (isDark && !reduceTransparency)
+        ? _darkGlassAccentShadows
+        : null;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final reduceMotion = GlassTheme.reduceMotionOf(context);
     final duration = reduceMotion
@@ -201,6 +210,7 @@ class _GlassSidebarState<T> extends State<GlassSidebar<T>> {
             isExpanded: _isSectionExpanded(i),
             isRtl: isRtl,
             colors: colors,
+            selectedIconShadows: selectedIconShadows,
             animationDuration: duration,
             onToggleExpanded: () => _toggleSection(i),
             onItemActivate: _handleItemActivate,
@@ -274,6 +284,7 @@ class _SidebarSectionView<T> extends StatelessWidget {
     required this.isExpanded,
     required this.isRtl,
     required this.colors,
+    this.selectedIconShadows,
     required this.animationDuration,
     required this.onToggleExpanded,
     required this.onItemActivate,
@@ -284,6 +295,7 @@ class _SidebarSectionView<T> extends StatelessWidget {
   final bool isExpanded;
   final bool isRtl;
   final GlassColors colors;
+  final List<Shadow>? selectedIconShadows;
   final Duration animationDuration;
   final VoidCallback onToggleExpanded;
   final ValueChanged<GlassSidebarItem<T>> onItemActivate;
@@ -300,6 +312,7 @@ class _SidebarSectionView<T> extends StatelessWidget {
             item: section.items[i],
             isSelected: section.items[i].value == selectedValue,
             colors: colors,
+            selectedIconShadows: selectedIconShadows,
             animationDuration: animationDuration,
             onActivate: () => onItemActivate(section.items[i]),
           ),
@@ -415,7 +428,7 @@ class _SidebarSectionHeaderState extends State<_SidebarSectionHeader> {
         : const Color(0x00000000);
     final border = _focused
         ? Border.all(
-            color: widget.colors.accent.withValues(alpha: 0.75),
+            color: widget.colors.accentLink.withValues(alpha: 0.75),
             width: 1.5,
           )
         : null;
@@ -490,6 +503,7 @@ class _SidebarItemRow<T> extends StatefulWidget {
     required this.item,
     required this.isSelected,
     required this.colors,
+    this.selectedIconShadows,
     required this.animationDuration,
     required this.onActivate,
   });
@@ -497,6 +511,7 @@ class _SidebarItemRow<T> extends StatefulWidget {
   final GlassSidebarItem<T> item;
   final bool isSelected;
   final GlassColors colors;
+  final List<Shadow>? selectedIconShadows;
   final Duration animationDuration;
   final VoidCallback onActivate;
 
@@ -534,7 +549,7 @@ class _SidebarItemRowState<T> extends State<_SidebarItemRow<T>> {
       iconColor = colors.labelTertiary.withValues(alpha: 0.42);
       textColor = colors.labelTertiary.withValues(alpha: 0.42);
     } else if (isSelected) {
-      iconColor = colors.accent;
+      iconColor = colors.accentLink;
       textColor = colors.labelPrimary;
     } else {
       iconColor = colors.labelSecondary;
@@ -553,7 +568,10 @@ class _SidebarItemRowState<T> extends State<_SidebarItemRow<T>> {
     }
 
     final border = (enabled && _focused)
-        ? Border.all(color: colors.accent.withValues(alpha: 0.8), width: 1.5)
+        ? Border.all(
+            color: colors.accentLink.withValues(alpha: 0.8),
+            width: 1.5,
+          )
         : (isSelected && enabled)
         ? Border.all(color: colors.subtleBorder, width: 0.5)
         : Border.all(color: const Color(0x00000000), width: 0.5);
@@ -569,7 +587,13 @@ class _SidebarItemRowState<T> extends State<_SidebarItemRow<T>> {
       child: Row(
         children: [
           IconTheme.merge(
-            data: IconThemeData(size: 19, color: iconColor),
+            data: IconThemeData(
+              size: 19,
+              color: iconColor,
+              shadows: isSelected && enabled
+                  ? widget.selectedIconShadows
+                  : null,
+            ),
             child: isSelected ? (item.activeIcon ?? item.icon) : item.icon,
           ),
           const SizedBox(width: 10),
@@ -661,7 +685,13 @@ class _SidebarItemRowState<T> extends State<_SidebarItemRow<T>> {
                 if (item.trailing != null) ...[
                   const SizedBox(width: 8),
                   IconTheme.merge(
-                    data: IconThemeData(size: 16, color: iconColor),
+                    data: IconThemeData(
+                      size: 16,
+                      color: iconColor,
+                      shadows: isSelected && enabled
+                          ? widget.selectedIconShadows
+                          : null,
+                    ),
                     child: item.trailing!,
                   ),
                 ],

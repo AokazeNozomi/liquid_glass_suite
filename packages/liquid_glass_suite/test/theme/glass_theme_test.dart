@@ -451,8 +451,29 @@ void main() {
         );
 
         expect(defaultLight.accent, const Color(0xFF0088FF));
+        expect(defaultLight.accentLink, const Color(0xFF0088FF));
         expect(explicitLight.accent, const Color(0xFF0A84FF));
+        expect(explicitLight.accentLink, const Color(0xFF0A84FF));
         expect(defaultDark.accent, const Color(0xFF0091FF));
+        expect(defaultDark.accentLink, const Color(0xFF4CD4FF));
+
+        final hcDark = GlassColors.forBrightness(
+          Brightness.dark,
+          highContrast: true,
+        );
+        final hcLight = GlassColors.forBrightness(
+          Brightness.light,
+          highContrast: true,
+        );
+        final hcOverride = GlassColors.forBrightness(
+          Brightness.dark,
+          highContrast: true,
+          accentColor: const Color(0xFF0A84FF),
+        );
+        expect(hcDark.accentLink, const Color(0xFF7AE0FF));
+        expect(hcLight.accentLink, const Color(0xFF0066CC));
+        expect(hcOverride.accent, const Color(0xFF0A84FF));
+        expect(hcOverride.accentLink, const Color(0xFF0A84FF));
       },
     );
 

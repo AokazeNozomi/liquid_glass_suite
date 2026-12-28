@@ -1436,6 +1436,102 @@ void main() {
         expect(minPillRect.height, closeTo(56.0, 0.5));
       },
     );
+
+    testWidgets(
+      'uses vibrant dark accentLink with legibility shadow only on dark glass',
+      (tester) async {
+        IconThemeData iconThemeFor(IconData icon) => tester
+            .widget<IconTheme>(
+              find
+                  .ancestor(
+                    of: find.byIcon(icon),
+                    matching: find.byType(IconTheme),
+                  )
+                  .first,
+            )
+            .data;
+
+        Future<void> pumpTabBar({
+          required Brightness brightness,
+          bool reduceTransparency = false,
+          bool minimized = false,
+        }) => tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  minimized: minimized,
+                ),
+              ),
+            ),
+            rootBrightness: brightness,
+            theme: GlassThemeData(
+              brightness: brightness,
+              reduceTransparency: reduceTransparency,
+            ),
+          ),
+        );
+
+        await pumpTabBar(brightness: Brightness.dark);
+        await tester.pumpAndSettle();
+        final darkIcon = iconThemeFor(CupertinoIcons.house_fill);
+        final darkLabel = tester.widget<Text>(find.text('Home')).style!;
+        expect(darkIcon.color, GlassColors.dark.accentLink);
+        expect(darkIcon.shadows, isNotEmpty);
+        expect(darkLabel.color, GlassColors.dark.accentLink);
+        expect(darkLabel.shadows, isNotEmpty);
+        final darkUnselectedIcon = iconThemeFor(CupertinoIcons.book);
+        final darkUnselectedLabel = tester
+            .widget<Text>(find.text('Library'))
+            .style!;
+        expect(darkUnselectedIcon.shadows, isNull);
+        expect(darkUnselectedLabel.shadows, isNull);
+
+        await pumpTabBar(brightness: Brightness.dark, minimized: true);
+        await tester.pumpAndSettle();
+        final darkMinIcon = iconThemeFor(CupertinoIcons.house_fill);
+        expect(darkMinIcon.color, GlassColors.dark.accentLink);
+        expect(darkMinIcon.shadows, isNotEmpty);
+
+        await pumpTabBar(brightness: Brightness.light, minimized: true);
+        await tester.pumpAndSettle();
+        final lightMinIcon = iconThemeFor(CupertinoIcons.house_fill);
+        expect(lightMinIcon.color, GlassColors.light.accentLink);
+        expect(lightMinIcon.shadows, isNull);
+
+        await pumpTabBar(
+          brightness: Brightness.dark,
+          reduceTransparency: true,
+          minimized: true,
+        );
+        await tester.pumpAndSettle();
+        final opaqueDarkMinIcon = iconThemeFor(CupertinoIcons.house_fill);
+        expect(opaqueDarkMinIcon.color, GlassColors.dark.accentLink);
+        expect(opaqueDarkMinIcon.shadows, isNull);
+
+        await pumpTabBar(brightness: Brightness.light);
+        await tester.pumpAndSettle();
+        final lightIcon = iconThemeFor(CupertinoIcons.house_fill);
+        final lightLabel = tester.widget<Text>(find.text('Home')).style!;
+        expect(lightIcon.color, GlassColors.light.accentLink);
+        expect(lightIcon.shadows, isNull);
+        expect(lightLabel.color, GlassColors.light.accentLink);
+        expect(lightLabel.shadows, isNull);
+
+        await pumpTabBar(brightness: Brightness.dark, reduceTransparency: true);
+        await tester.pumpAndSettle();
+        final opaqueDarkIcon = iconThemeFor(CupertinoIcons.house_fill);
+        final opaqueDarkLabel = tester.widget<Text>(find.text('Home')).style!;
+        expect(opaqueDarkIcon.color, GlassColors.dark.accentLink);
+        expect(opaqueDarkIcon.shadows, isNull);
+        expect(opaqueDarkLabel.color, GlassColors.dark.accentLink);
+        expect(opaqueDarkLabel.shadows, isNull);
+      },
+    );
   });
 }
 

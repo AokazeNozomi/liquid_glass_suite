@@ -204,6 +204,9 @@ class _GlassTabBarState extends State<GlassTabBar>
     stiffness: 380.0,
     damping: 29.0,
   );
+  static const List<Shadow> _darkGlassAccentShadows = [
+    Shadow(color: Color(0x52000000), blurRadius: 4, offset: Offset(0, 0.5)),
+  ];
 
   late final AnimationController _positionController;
   late final AnimationController _lensController;
@@ -600,6 +603,7 @@ class _GlassTabBarState extends State<GlassTabBar>
     required bool isRtl,
     required Color restingFill,
     required Color activeColor,
+    List<Shadow>? activeShadows,
     required Color inactiveColor,
     required Color badgeColor,
     required double radius,
@@ -739,6 +743,7 @@ class _GlassTabBarState extends State<GlassTabBar>
                                     color: i == activeIdx
                                         ? activeColor
                                         : inactiveColor,
+                                    activeShadows: activeShadows,
                                     badgeColor: badgeColor,
                                     onTap: () => _handleTap(i),
                                   ),
@@ -777,6 +782,7 @@ class _GlassTabBarState extends State<GlassTabBar>
     required double height,
     required double radius,
     required Color activeColor,
+    List<Shadow>? activeShadows,
     required String semanticLabel,
     required VoidCallback onTap,
     required bool grouped,
@@ -803,7 +809,11 @@ class _GlassTabBarState extends State<GlassTabBar>
             onTap: onTap,
             child: Center(
               child: IconTheme.merge(
-                data: IconThemeData(size: 22, color: activeColor),
+                data: IconThemeData(
+                  size: 22,
+                  color: activeColor,
+                  shadows: activeShadows,
+                ),
                 child: activeItem.activeIcon ?? activeItem.icon,
               ),
             ),
@@ -907,7 +917,10 @@ class _GlassTabBarState extends State<GlassTabBar>
         (reduceTransparency
             ? (isDark ? const Color(0xFF3A3A3C) : const Color(0xFFE5E5EA))
             : (isDark ? const Color(0x30000000) : const Color(0x14000000)));
-    final activeColor = colors.accent;
+    final activeColor = colors.accentLink;
+    final activeShadows = (isDark && !reduceTransparency)
+        ? _darkGlassAccentShadows
+        : null;
     final inactiveColor = colors.labelPrimary;
     final trailingAction = widget.trailingAction;
     final search = widget.search;
@@ -923,6 +936,7 @@ class _GlassTabBarState extends State<GlassTabBar>
         isRtl: isRtl,
         restingFill: restingFill,
         activeColor: activeColor,
+        activeShadows: activeShadows,
         inactiveColor: inactiveColor,
         badgeColor: colors.destructive,
         radius: radius,
@@ -1006,6 +1020,7 @@ class _GlassTabBarState extends State<GlassTabBar>
                       height: tabHeight,
                       radius: math.min(radius, tabHeight / 2),
                       activeColor: activeColor,
+                      activeShadows: activeShadows,
                       semanticLabel: searchT > 0.5
                           ? 'Close search'
                           : 'Expand tabs (${activeItem.label})',
@@ -1019,6 +1034,7 @@ class _GlassTabBarState extends State<GlassTabBar>
                       isRtl: isRtl,
                       restingFill: restingFill,
                       activeColor: activeColor,
+                      activeShadows: activeShadows,
                       inactiveColor: inactiveColor,
                       badgeColor: colors.destructive,
                       radius: radius,
@@ -1066,6 +1082,7 @@ class _GlassTabBarState extends State<GlassTabBar>
                     height: tabHeight,
                     radius: math.min(radius, tabHeight / 2),
                     activeColor: activeColor,
+                    activeShadows: activeShadows,
                     semanticLabel: 'Expand tabs (${activeItem.label})',
                     onTap: _expandFromMinimizedPill,
                     grouped: false,
@@ -1075,6 +1092,7 @@ class _GlassTabBarState extends State<GlassTabBar>
                     isRtl: isRtl,
                     restingFill: restingFill,
                     activeColor: activeColor,
+                    activeShadows: activeShadows,
                     inactiveColor: inactiveColor,
                     badgeColor: colors.destructive,
                     radius: radius,
@@ -1199,6 +1217,7 @@ class _TabButton extends StatelessWidget {
     required this.item,
     required this.isSelected,
     required this.color,
+    this.activeShadows,
     required this.badgeColor,
     required this.onTap,
   });
@@ -1206,6 +1225,7 @@ class _TabButton extends StatelessWidget {
   final GlassTabItem item;
   final bool isSelected;
   final Color color;
+  final List<Shadow>? activeShadows;
   final Color badgeColor;
   final VoidCallback onTap;
 
@@ -1236,7 +1256,11 @@ class _TabButton extends StatelessWidget {
                 clipBehavior: Clip.none,
                 children: [
                   IconTheme.merge(
-                    data: IconThemeData(size: 22, color: color),
+                    data: IconThemeData(
+                      size: 22,
+                      color: color,
+                      shadows: isSelected ? activeShadows : null,
+                    ),
                     child: isSelected
                         ? (item.activeIcon ?? item.icon)
                         : item.icon,
@@ -1281,6 +1305,7 @@ class _TabButton extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.0,
                   color: color,
+                  shadows: isSelected ? activeShadows : null,
                   decoration: TextDecoration.none,
                 ),
               ),

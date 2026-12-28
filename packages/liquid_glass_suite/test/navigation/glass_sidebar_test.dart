@@ -514,5 +514,164 @@ void main() {
         handle.dispose();
       },
     );
+
+    testWidgets(
+      'uses vibrant dark accentLink with legibility shadow only on dark glass',
+      (tester) async {
+        IconThemeData selectedIconTheme() => tester
+            .widget<IconTheme>(
+              find
+                  .ancestor(
+                    of: find.byIcon(CupertinoIcons.tray_fill),
+                    matching: find.byType(IconTheme),
+                  )
+                  .first,
+            )
+            .data;
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            GlassSidebar<_NavDest>(
+              sections: [
+                GlassSidebarSection<_NavDest>(
+                  title: 'Mail',
+                  items: const [
+                    GlassSidebarItem<_NavDest>(
+                      value: _NavDest.inbox,
+                      icon: Icon(CupertinoIcons.tray),
+                      activeIcon: Icon(CupertinoIcons.tray_fill),
+                      trailing: Icon(CupertinoIcons.pin_fill),
+                      label: 'Inbox',
+                    ),
+                    GlassSidebarItem<_NavDest>(
+                      value: _NavDest.starred,
+                      icon: Icon(CupertinoIcons.star),
+                      label: 'Starred',
+                    ),
+                    GlassSidebarItem<_NavDest>(
+                      value: _NavDest.archive,
+                      icon: Icon(CupertinoIcons.archivebox),
+                      label: 'Archive',
+                      enabled: false,
+                    ),
+                  ],
+                ),
+              ],
+              selectedValue: _NavDest.inbox,
+              onSelected: (_) {},
+            ),
+            rootBrightness: Brightness.dark,
+            theme: const GlassThemeData(brightness: Brightness.dark),
+          ),
+        );
+        final darkTheme = selectedIconTheme();
+        expect(darkTheme.color, GlassColors.dark.accentLink);
+        expect(darkTheme.shadows, isNotEmpty);
+
+        final darkTrailingTheme = tester
+            .widget<IconTheme>(
+              find
+                  .ancestor(
+                    of: find.byIcon(CupertinoIcons.pin_fill),
+                    matching: find.byType(IconTheme),
+                  )
+                  .first,
+            )
+            .data;
+        expect(darkTrailingTheme.color, GlassColors.dark.accentLink);
+        expect(darkTrailingTheme.shadows, isNotEmpty);
+
+        final unselectedTheme = tester
+            .widget<IconTheme>(
+              find
+                  .ancestor(
+                    of: find.byIcon(CupertinoIcons.star),
+                    matching: find.byType(IconTheme),
+                  )
+                  .first,
+            )
+            .data;
+        expect(unselectedTheme.shadows, isNull);
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            GlassSidebar<_NavDest>(
+              sections: const [
+                GlassSidebarSection<_NavDest>(
+                  items: [
+                    GlassSidebarItem<_NavDest>(
+                      value: _NavDest.archive,
+                      icon: Icon(CupertinoIcons.archivebox),
+                      trailing: Icon(CupertinoIcons.pin_fill),
+                      label: 'Archive',
+                      enabled: false,
+                    ),
+                  ],
+                ),
+              ],
+              selectedValue: _NavDest.archive,
+              onSelected: (_) {},
+            ),
+            rootBrightness: Brightness.dark,
+            theme: const GlassThemeData(brightness: Brightness.dark),
+          ),
+        );
+        final disabledSelectedTheme = tester
+            .widget<IconTheme>(
+              find
+                  .ancestor(
+                    of: find.byIcon(CupertinoIcons.archivebox),
+                    matching: find.byType(IconTheme),
+                  )
+                  .first,
+            )
+            .data;
+        expect(disabledSelectedTheme.shadows, isNull);
+        final disabledSelectedTrailingTheme = tester
+            .widget<IconTheme>(
+              find
+                  .ancestor(
+                    of: find.byIcon(CupertinoIcons.pin_fill),
+                    matching: find.byType(IconTheme),
+                  )
+                  .first,
+            )
+            .data;
+        expect(disabledSelectedTrailingTheme.shadows, isNull);
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            GlassSidebar<_NavDest>(
+              sections: _sampleSections(),
+              selectedValue: _NavDest.inbox,
+              onSelected: (_) {},
+            ),
+            rootBrightness: Brightness.light,
+            theme: const GlassThemeData(brightness: Brightness.light),
+          ),
+        );
+        final lightTheme = selectedIconTheme();
+        expect(lightTheme.color, GlassColors.light.accentLink);
+        expect(lightTheme.shadows, isNull);
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            GlassSidebar<_NavDest>(
+              sections: _sampleSections(),
+              selectedValue: _NavDest.inbox,
+              onSelected: (_) {},
+            ),
+            rootBrightness: Brightness.dark,
+            theme: const GlassThemeData(
+              brightness: Brightness.dark,
+              reduceTransparency: true,
+            ),
+          ),
+        );
+        final opaqueDarkTheme = selectedIconTheme();
+        expect(opaqueDarkTheme.color, GlassColors.dark.accentLink);
+        expect(opaqueDarkTheme.shadows, isNull);
+      },
+    );
   });
 }

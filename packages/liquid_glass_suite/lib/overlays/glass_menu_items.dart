@@ -361,9 +361,11 @@ class _GlassMenuItemState extends State<GlassMenuItem> {
                   ? Icon(
                       CupertinoIcons.checkmark_alt,
                       size: 16,
-                      color: widget.isDestructive
-                          ? colors.destructive
-                          : colors.accent,
+                      color:
+                          (widget.isDestructive
+                                  ? colors.destructive
+                                  : colors.accentLink)
+                              .withValues(alpha: widget.enabled ? 1.0 : 0.42),
                     )
                   : null));
 
