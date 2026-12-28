@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../test_harness.dart';
 
@@ -346,6 +347,200 @@ void main() {
         await tester.tap(find.text('Close Host'));
         await tester.pumpAndSettle();
         expect(find.text('Close Host'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'inPlaceMorph wraps extracted trigger placeholder in DefaultTextStyle(decoration: none) and Center without Material',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 24, left: 24),
+                child: GlassPopover(
+                  inPlaceMorph: true,
+                  popoverWidth: 240,
+                  popoverHeight: 160,
+                  alignment: GlassMenuAlignment.bottomLeft,
+                  triggerBuilder: (_, toggle) => GlassButton.custom(
+                    height: 44,
+                    onTap: toggle,
+                    child: const Text('Chapter 1'),
+                  ),
+                  contentBuilder: (_, _) => const SizedBox(
+                    height: 80,
+                    child: Center(child: Text('Popover Body')),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Chapter 1'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 24));
+
+        final placeholderFinder = find.text('Chapter 1');
+        expect(placeholderFinder, findsOneWidget);
+        final textStyle = DefaultTextStyle.of(tester.element(placeholderFinder))
+            .style;
+        expect(textStyle.decoration, TextDecoration.none);
+        expect(
+          find.ancestor(of: placeholderFinder, matching: find.byType(Center)),
+          findsWidgets,
+        );
+      },
+    );
+
+    testWidgets(
+      'pushing an opaque MaterialPageRoute from GlassPopover action never leaves a zombie overlay',
+      (tester) async {
+        var pushedButtonTaps = 0;
+
+        Future<void> runScenario({required bool callCloseBeforePush}) async {
+          pushedButtonTaps = 0;
+          await tester.pumpWidget(
+            GlassTheme(
+              data: const GlassThemeData(
+                profile: GlassOpticalProfile.clear,
+                feedback: NoopGlassFeedback(),
+              ),
+              child: MaterialApp(
+                theme: ThemeData.dark(),
+                home: Scaffold(
+                  body: Align(
+                    alignment: Alignment.topLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: GlassMorphPillHost(
+                        child: GlassPopover(
+                          inPlaceMorph: true,
+                          popoverWidth: 220,
+                          popoverHeight: 140,
+                          triggerBuilder: (_, toggle) => GlassButton.custom(
+                            height: 44,
+                            onTap: toggle,
+                            child: const Text('Open Info'),
+                          ),
+                          contentBuilder: (ctx, close) => Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: GlassButton(
+                              label: 'Push Details',
+                              onTap: () {
+                                if (callCloseBeforePush) {
+                                  close();
+                                }
+                                Navigator.of(ctx).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (routeCtx) => Scaffold(
+                                      body: Center(
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            ElevatedButton(
+                                              onPressed: () =>
+                                                  pushedButtonTaps++,
+                                              child: const Text('Route Action'),
+                                            ),
+                                            ElevatedButton(
+                                              onPressed: () =>
+                                                  Navigator.of(routeCtx).pop(),
+                                              child: const Text('Go Back'),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          await tester.tap(find.text('Open Info'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Push Details'));
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('Route Action'));
+          await tester.pump();
+          expect(pushedButtonTaps, 1);
+
+          await tester.tap(find.text('Go Back'));
+          await tester.pumpAndSettle();
+          expect(find.text('Open Info'), findsOneWidget);
+          expect(find.text('Push Details'), findsNothing);
+
+          // Confirm GlassMorphPillHost restored interactivity and can re-open.
+          await tester.tap(find.text('Open Info'));
+          await tester.pumpAndSettle();
+          expect(find.text('Push Details'), findsOneWidget);
+          await tester.tapAt(const Offset(10, 10));
+          await tester.pumpAndSettle();
+          expect(find.text('Push Details'), findsNothing);
+          expect(tester.takeException(), isNull);
+        }
+
+        await runScenario(callCloseBeforePush: true);
+        await runScenario(callCloseBeforePush: false);
+      },
+    );
+
+    testWidgets(
+      'disabling TickerMode mid-morph with a keyed standalone trigger avoids duplicate-key crash',
+      (tester) async {
+        final triggerContentKey = GlobalKey();
+        final tickersEnabled = ValueNotifier<bool>(true);
+        addTearDown(tickersEnabled.dispose);
+
+        await tester.pumpWidget(
+          wrapApp(
+            ValueListenableBuilder<bool>(
+              valueListenable: tickersEnabled,
+              builder: (_, enabled, _) => TickerMode(
+                enabled: enabled,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 24, left: 24),
+                    child: GlassPopover(
+                      inPlaceMorph: true,
+                      popoverWidth: 220,
+                      popoverHeight: 120,
+                      triggerBuilder: (_, toggle) => GlassButton.custom(
+                        height: 44,
+                        onTap: toggle,
+                        child: Text('Keyed Trigger', key: triggerContentKey),
+                      ),
+                      contentBuilder: (_, _) => const Text('Body'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Keyed Trigger'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 24));
+
+        tickersEnabled.value = false;
+        await tester.pumpAndSettle();
+        expect(find.text('Body'), findsNothing);
+        expect(find.byKey(triggerContentKey), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
   });

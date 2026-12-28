@@ -57,6 +57,7 @@ class GlassTitlePill extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                     letterSpacing: -0.2,
                     color: fg,
+                    decoration: TextDecoration.none,
                   ),
                 ),
               ),

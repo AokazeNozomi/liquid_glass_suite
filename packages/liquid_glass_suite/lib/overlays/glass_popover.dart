@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../motion/liquid_morph_physics.dart';
 import '../theme/glass_theme.dart';
@@ -147,6 +148,7 @@ class _GlassPopoverState extends State<GlassPopover>
   );
 
   bool _isOpen = false;
+  bool _awaitingOverlayUnmount = false;
   Rect _triggerRect = Rect.zero;
   Rect _targetRect = Rect.zero;
   Size _viewportSize = Size.zero;
@@ -190,12 +192,90 @@ class _GlassPopoverState extends State<GlassPopover>
     super.dispose();
   }
 
-  GlassMorphPillScope? get _pillScope =>
-      mounted ? GlassMorphPillScope.maybeOf(context) : null;
+  GlassMorphPillScope? _pillScope;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _pillScope = GlassMorphPillScope.maybeOf(context);
+    if (!TickerMode.valuesOf(context).enabled && _overlay.isAttached) {
+      _detachOverlayForDisabledTickers();
+    }
+  }
+
+  @override
+  void deactivate() {
+    if (_overlay.isAttached &&
+        !TickerMode.getValuesNotifier(context).value.enabled) {
+      _detachOverlayForDisabledTickers();
+    }
+    super.deactivate();
+  }
 
   void _notifyOverlayActive(bool active) {
     widget.onOverlayActiveChanged?.call(active);
     _pillScope?.onOverlayActiveChanged(active);
+  }
+
+  void _notifyOverlayActiveSafely(bool active) {
+    final onChanged = widget.onOverlayActiveChanged;
+    final pillScope = _pillScope;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) onChanged?.call(active);
+        pillScope?.onOverlayActiveChanged(active);
+      });
+      return;
+    }
+    onChanged?.call(active);
+    pillScope?.onOverlayActiveChanged(active);
+  }
+
+  void _detachOverlayForDisabledTickers() {
+    final wasOpen = _isOpen;
+    final wasAttached = _overlay.isAttached;
+    final inBuildPhase =
+        SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks;
+    _isOpen = false;
+    _lastMeasuredHeight = null;
+    _overlay.remove(
+      onActiveChanged: _notifyOverlayActiveSafely,
+      restoreFocus: false,
+    );
+    if (inBuildPhase && wasAttached) {
+      _awaitingOverlayUnmount = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_isOpen && !_overlay.isAttached) {
+          final needsRebuild = _awaitingOverlayUnmount;
+          _awaitingOverlayUnmount = false;
+          if (mounted) {
+            _morph.reset();
+            if (needsRebuild) setState(() {});
+          }
+        }
+      });
+    } else if (inBuildPhase) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_isOpen && !_overlay.isAttached) {
+          _morph.reset();
+        }
+      });
+    } else {
+      _awaitingOverlayUnmount = false;
+      _morph.reset();
+    }
+    if (wasOpen) {
+      final onClose = widget.onClose;
+      if (inBuildPhase) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) onClose?.call();
+        });
+      } else {
+        onClose?.call();
+      }
+    }
   }
 
   void _onMorphTick() {
@@ -256,6 +336,7 @@ class _GlassPopoverState extends State<GlassPopover>
 
     _morph.setDisableAnimations(GlassTheme.reduceMotionOf(context));
     _isOpen = true;
+    _awaitingOverlayUnmount = false;
 
     _overlay.insert(
       overlay: anchor.overlay,
@@ -391,7 +472,7 @@ class _GlassPopoverState extends State<GlassPopover>
     return GlassAnchoredTriggerShell(
       triggerKey: _triggerKey,
       trigger: rawTrigger,
-      isOverlayAttached: _overlay.isAttached,
+      isOverlayAttached: _overlay.isAttached || _awaitingOverlayUnmount,
       inPlaceMorph: widget.inPlaceMorph,
       hasExternalMorphSource: hasExternalMorphSource,
       morphFromZero: false,
