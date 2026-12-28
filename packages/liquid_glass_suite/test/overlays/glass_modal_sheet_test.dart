@@ -42,5 +42,49 @@ void main() {
       expect(find.text('Sheet Body'), findsNothing);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'lifts above software keyboard viewInsets and clamps height to visible viewport',
+      (tester) async {
+        tester.view.physicalSize = const Size(400, 700);
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetViewInsets);
+
+        double? innerViewInsetBottom;
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Builder(
+              builder: (context) => GlassButton(
+                label: 'Open Keyboard Sheet',
+                onTap: () => GlassModalSheet.show<void>(
+                  context: context,
+                  detent: GlassSheetDetent.large,
+                  builder: (sheetCtx) {
+                    innerViewInsetBottom = MediaQuery.viewInsetsOf(sheetCtx)
+                        .bottom;
+                    return const SizedBox(
+                      height: 600,
+                      child: Center(child: Text('Form Body')),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Keyboard Sheet'));
+        await tester.pumpAndSettle();
+
+        final sheetRect = tester.getRect(find.byType(GlassModalSheet));
+        expect(sheetRect.bottom, lessThanOrEqualTo(400));
+        expect(sheetRect.top, greaterThanOrEqualTo(0));
+        expect(innerViewInsetBottom, 0.0);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

@@ -290,5 +290,65 @@ void main() {
       await tester.pumpAndSettle();
       expect(tapped, isTrue);
     });
+
+    testWidgets(
+      'GlassGroupedSection indents separator from start (right) edge in RTL',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapApp(
+            Directionality(
+              textDirection: TextDirection.rtl,
+              child: const SizedBox(
+                width: 340,
+                child: GlassGroupedSection(
+                  children: [
+                    GlassListTile(title: Text('Row A')),
+                    GlassListTile(title: Text('Row B')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final cardRect = tester.getRect(find.byType(ClipRSuperellipse));
+        final sepPadding = tester.widget<Padding>(
+          find.byWidgetPredicate(
+            (w) =>
+                w is Padding &&
+                w.padding == const EdgeInsetsDirectional.only(start: 16),
+          ),
+        );
+        final sepRect = tester.getRect(
+          find.descendant(
+            of: find.byWidget(sepPadding),
+            matching: find.byType(Container),
+          ),
+        );
+        expect(sepRect.left, closeTo(cardRect.left, 0.5));
+        expect(cardRect.right - sepRect.right, closeTo(16.0, 0.5));
+      },
+    );
+
+    testWidgets(
+      'GlassSearchBar places search icon to the right of input in RTL',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapApp(
+            const Directionality(
+              textDirection: TextDirection.rtl,
+              child: SizedBox(
+                width: 340,
+                child: GlassSearchBar(placeholder: 'Search'),
+              ),
+            ),
+          ),
+        );
+
+        final iconCenter = tester.getCenter(find.byIcon(CupertinoIcons.search));
+        final inputCenter = tester.getCenter(find.byType(CupertinoTextField));
+        expect(iconCenter.dx, greaterThan(inputCenter.dx));
+      },
+    );
   });
 }

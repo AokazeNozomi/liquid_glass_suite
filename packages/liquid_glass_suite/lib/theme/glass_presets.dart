@@ -128,7 +128,9 @@ abstract final class GlassPresets {
             refractionHeight: 12.0,
             refractionAmount: 28.0,
             refractionFitsShape: false,
-            highlight: 1.0,
+            highlight: 0.65,
+            dispersion: -0.06,
+            contourStrength: 0.32,
           );
       final settings = highContrast
           ? baseLensSettings.copyWith(
@@ -225,7 +227,7 @@ abstract final class GlassPresets {
 
   static Color _blendOverride(Color override, {required bool isDark}) {
     if (override.a >= 0.999) {
-      return override.withValues(alpha: isDark ? 0.56 : 0.80);
+      return override.withValues(alpha: isDark ? 0.84 : 0.90);
     }
     return override;
   }
@@ -237,9 +239,9 @@ abstract final class GlassPresets {
     return switch (role) {
       GlassSurfaceRole.chrome => [
         BoxShadow(
-          color: isDark ? const Color(0x42000000) : const Color(0x1A000000),
-          blurRadius: isDark ? 20 : 18,
-          offset: Offset(0, isDark ? 6 : 5),
+          color: isDark ? const Color(0x28000000) : const Color(0x12000000),
+          blurRadius: 14,
+          offset: const Offset(0, 4),
         ),
       ],
       GlassSurfaceRole.sidebar => [

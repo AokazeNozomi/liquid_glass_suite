@@ -33,10 +33,11 @@ class GlassContainer extends StatelessWidget {
     this.clipBehavior = Clip.antiAlias,
     this.useOwnLayer = false,
     this.grouped = false,
-    this.useBackdropGroup = false,
+    this.useBackdropGroup,
     this.backdropKey,
     this.surfaceStyle,
     this.prominentSheen = false,
+    this.visibility = 1.0,
   });
 
   /// Content painted above the glass or solid surface.
@@ -90,8 +91,9 @@ class GlassContainer extends StatelessWidget {
   /// Joins the nearest ancestor [LiquidGlassBlendGroup].
   final bool grouped;
 
-  /// Shares a [BackdropGroup] capture when creating an own layer.
-  final bool useBackdropGroup;
+  /// Shares a [BackdropGroup] capture when creating an own layer. When `null`,
+  /// automatically joins the nearest ancestor [BackdropGroup] if present.
+  final bool? useBackdropGroup;
 
   /// Explicit backdrop capture key when creating an own layer.
   final BackdropKey? backdropKey;
@@ -102,6 +104,11 @@ class GlassContainer extends StatelessWidget {
   /// Paints a subtle top-to-bottom luminous specular sheen and crisp top rim
   /// highlight when rendering in solid or opaque mode.
   final bool prominentSheen;
+
+  /// Material visibility multiplier (`0.0 – 1.0`). Applies
+  /// [LiquidGlassVisibility] in glass mode (never wrapping live glass shaders
+  /// in `Opacity`) and `Opacity` in solid or Reduce Transparency modes.
+  final double visibility;
 
   @override
   Widget build(BuildContext context) {
@@ -162,6 +169,10 @@ class GlassContainer extends StatelessWidget {
       highContrast: highContrast,
     );
 
+    final clampedVisibility = visibility.clamp(0.0, 1.0);
+    final effectiveUseBackdropGroup =
+        useBackdropGroup ?? (BackdropGroup.of(context) != null);
+
     Widget surface;
     if (effectiveStyle == GlassSurfaceStyle.solid) {
       final fillColor =
@@ -178,6 +189,7 @@ class GlassContainer extends StatelessWidget {
         resolvedShadows: shadows,
         content: content,
       );
+      surface = Opacity(opacity: clampedVisibility, child: surface);
     } else if (reduceTransparency) {
       surface = _buildDecoratedSurface(
         fillColor: spec.opaqueFillColor,
@@ -186,6 +198,7 @@ class GlassContainer extends StatelessWidget {
         resolvedShadows: shadows ?? spec.shadows,
         content: content,
       );
+      surface = Opacity(opacity: clampedVisibility, child: surface);
     } else {
       final resolvedSettings = settings ?? spec.settings;
       final resolvedAppearance = appearance ?? spec.appearance;
@@ -199,7 +212,7 @@ class GlassContainer extends StatelessWidget {
           shadows: resolvedShadows,
           clipBehavior: clipBehavior,
           fake: false,
-          useBackdropGroup: useBackdropGroup,
+          useBackdropGroup: effectiveUseBackdropGroup,
           backdropKey: backdropKey,
           child: content,
         );
@@ -219,11 +232,15 @@ class GlassContainer extends StatelessWidget {
           shadows: resolvedShadows,
           clipBehavior: clipBehavior,
           fake: false,
-          useBackdropGroup: useBackdropGroup,
+          useBackdropGroup: effectiveUseBackdropGroup,
           backdropKey: backdropKey,
           child: content,
         );
       }
+      surface = LiquidGlassVisibility(
+        visibility: clampedVisibility,
+        child: surface,
+      );
     }
 
     if (width != null || height != null || constraints != null) {

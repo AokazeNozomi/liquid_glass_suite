@@ -169,7 +169,11 @@ class _GlassModalSheetState extends State<GlassModalSheet>
     final media = MediaQuery.of(context);
     final maxAllowedHeight = math.max(
       180.0,
-      media.size.height - media.padding.top - widget.bottomMargin - 20,
+      media.size.height -
+          media.padding.top -
+          media.viewInsets.bottom -
+          widget.bottomMargin -
+          20,
     );
     final double? fixedHeight = switch (widget.detent) {
       GlassSheetDetent.fitted => null,
@@ -345,6 +349,9 @@ class _GlassModalSheetRoute<T> extends PopupRoute<T> {
       safeBottom > 0 ? safeBottom : bottomMargin,
     );
 
+    final effectiveBottom = viewInsetBottom > 0
+        ? viewInsetBottom + bottomMargin
+        : bottomPad;
     final page = CallbackShortcuts(
       bindings: isDismissible
           ? {
@@ -361,7 +368,7 @@ class _GlassModalSheetRoute<T> extends PopupRoute<T> {
               horizontalMargin,
               0,
               horizontalMargin,
-              viewInsetBottom > 0 ? bottomMargin : bottomPad,
+              effectiveBottom,
             ),
             child: GlassModalSheet(
               detent: detent,
@@ -372,7 +379,11 @@ class _GlassModalSheetRoute<T> extends PopupRoute<T> {
               horizontalMargin: horizontalMargin,
               bottomMargin: bottomMargin,
               onRequestDismiss: () => Navigator.of(context).maybePop(),
-              child: Builder(builder: builder),
+              child: MediaQuery.removeViewInsets(
+                context: context,
+                removeBottom: true,
+                child: Builder(builder: builder),
+              ),
             ),
           ),
         ),

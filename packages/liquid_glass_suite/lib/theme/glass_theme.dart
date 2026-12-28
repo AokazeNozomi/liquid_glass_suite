@@ -61,7 +61,7 @@ class GlassThemeData {
     this.reduceTransparency,
     this.highContrast,
     this.reduceMotion,
-    this.accentColor = const Color(0xFF0A84FF),
+    this.accentColor,
     this.feedback = const PlatformGlassFeedback(),
   });
 
@@ -94,7 +94,9 @@ class GlassThemeData {
   final bool? reduceMotion;
 
   /// Accent tint reserved selectively for primary CTAs and active states.
-  final Color accentColor;
+  /// When `null`, resolves to [GlassColors.light.accent] (`#0088FF`) in Light
+  /// mode and [GlassColors.dark.accent] (`#0091FF`) in Dark mode.
+  final Color? accentColor;
 
   /// Semantic tactile feedback adapter used by interactive controls and menus.
   final GlassFeedback feedback;
@@ -218,9 +220,7 @@ class GlassTheme extends InheritedWidget {
     final data = of(context);
     return GlassColors.forBrightness(
       brightnessOf(context),
-      accentColor: data.accentColor == GlassColors.dark.accent
-          ? null
-          : data.accentColor,
+      accentColor: data.accentColor,
       highContrast: highContrastOf(context),
     );
   }
@@ -228,11 +228,9 @@ class GlassTheme extends InheritedWidget {
   /// Base text style for overlay subtrees so text never inherits debug
   /// underlines when mounted directly in an `OverlayEntry` or `PopupRoute`.
   static TextStyle defaultTextStyleOf(BuildContext context, {Color? color}) {
-    final isDark = brightnessOf(context) == Brightness.dark;
     final base = CupertinoTheme.of(context).textTheme.textStyle;
     return base.copyWith(
-      color:
-          color ?? (isDark ? const Color(0xFFF5F5F7) : const Color(0xFF14161B)),
+      color: color ?? colorsOf(context).labelPrimary,
       decoration: TextDecoration.none,
     );
   }
@@ -250,9 +248,11 @@ class GlassTheme extends InheritedWidget {
     );
     final cupertinoTheme = CupertinoTheme.of(context)
         .copyWith(brightness: brightness);
+    final textDirection = Directionality.maybeOf(context);
     return GlassCapturedTheme(
       glassTheme: glassTheme,
       cupertinoTheme: cupertinoTheme,
+      textDirection: textDirection,
     );
   }
 
@@ -267,6 +267,7 @@ class GlassCapturedTheme {
   const GlassCapturedTheme({
     required this.glassTheme,
     required this.cupertinoTheme,
+    this.textDirection,
   });
 
   /// Fully resolved glass theme with concrete brightness and accessibility flags.
@@ -275,14 +276,24 @@ class GlassCapturedTheme {
   /// Fully resolved Cupertino theme matching [glassTheme]'s brightness.
   final CupertinoThemeData cupertinoTheme;
 
+  /// Optional scoped text direction captured from the originating subtree.
+  final TextDirection? textDirection;
+
   /// Convenience getter for the captured brightness.
   Brightness get brightness => glassTheme.brightness ?? Brightness.light;
 
-  /// Wraps [child] in both the captured [CupertinoTheme] and [GlassTheme].
-  Widget wrap(Widget child) => CupertinoTheme(
-    data: cupertinoTheme,
-    child: GlassTheme(data: glassTheme, child: child),
-  );
+  /// Wraps [child] in the captured [CupertinoTheme], [GlassTheme], and
+  /// (when present) [Directionality].
+  Widget wrap(Widget child) {
+    Widget wrapped = CupertinoTheme(
+      data: cupertinoTheme,
+      child: GlassTheme(data: glassTheme, child: child),
+    );
+    if (textDirection != null) {
+      wrapped = Directionality(textDirection: textDirection!, child: wrapped);
+    }
+    return wrapped;
+  }
 }
 
 /// Lightweight listener-free curved animation view for route transitions and

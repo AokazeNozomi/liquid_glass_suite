@@ -189,5 +189,51 @@ void main() {
         expect(deleteCount, 1);
       },
     );
+
+    testWidgets(
+      'plain style uses compact horizontal padding while filled keeps 16pt',
+      (tester) async {
+        await tester.pumpWidget(
+          harness(
+            child: GlassLayer(
+              fake: true,
+              child: Column(
+                children: [
+                  GlassButton(
+                    label: 'plain',
+                    style: GlassButtonStyle.plain,
+                    onTap: () {},
+                  ),
+                  GlassButton(
+                    label: 'filled',
+                    style: GlassButtonStyle.filled,
+                    onTap: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final plainPad = tester.widget<Padding>(
+          find
+              .ancestor(of: find.text('plain'), matching: find.byType(Padding))
+              .first,
+        );
+        final filledPad = tester.widget<Padding>(
+          find
+              .ancestor(of: find.text('filled'), matching: find.byType(Padding))
+              .first,
+        );
+        expect(
+          plainPad.padding.resolve(TextDirection.ltr).horizontal / 2,
+          lessThanOrEqualTo(8.0),
+        );
+        expect(
+          filledPad.padding.resolve(TextDirection.ltr).horizontal / 2,
+          16.0,
+        );
+      },
+    );
   });
 }

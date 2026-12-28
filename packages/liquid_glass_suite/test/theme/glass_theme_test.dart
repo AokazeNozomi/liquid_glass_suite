@@ -408,5 +408,217 @@ void main() {
         expect(resolvedIconColor, isNot(equals(CupertinoColors.activeBlue)));
       },
     );
+
+    testWidgets(
+      'colorsOf honors explicit #0A84FF in Light mode and resolves null to platform defaults',
+      (tester) async {
+        late GlassColors defaultLight;
+        late GlassColors explicitLight;
+        late GlassColors defaultDark;
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Builder(
+              builder: (ctx) {
+                defaultLight = GlassTheme.colorsOf(ctx);
+                return GlassTheme(
+                  data: const GlassThemeData(
+                    brightness: Brightness.light,
+                    accentColor: Color(0xFF0A84FF),
+                  ),
+                  child: Builder(
+                    builder: (inner) {
+                      explicitLight = GlassTheme.colorsOf(inner);
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                );
+              },
+            ),
+            rootBrightness: Brightness.light,
+          ),
+        );
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Builder(
+              builder: (ctx) {
+                defaultDark = GlassTheme.colorsOf(ctx);
+                return const SizedBox.shrink();
+              },
+            ),
+            rootBrightness: Brightness.dark,
+          ),
+        );
+
+        expect(defaultLight.accent, const Color(0xFF0088FF));
+        expect(explicitLight.accent, const Color(0xFF0A84FF));
+        expect(defaultDark.accent, const Color(0xFF0091FF));
+      },
+    );
+
+    test(
+      'GlassPresets.resolve uses vivid tint overrides and calibrated clearLens',
+      () {
+        final lightOverride = GlassPresets.resolve(
+          brightness: Brightness.light,
+          profile: GlassOpticalProfile.regular,
+          tintOverride: const Color(0xFF0088FF),
+        );
+        final darkOverride = GlassPresets.resolve(
+          brightness: Brightness.dark,
+          profile: GlassOpticalProfile.regular,
+          tintOverride: const Color(0xFF0088FF),
+        );
+        expect(lightOverride.appearance.tint.a, greaterThanOrEqualTo(0.88));
+        expect(darkOverride.appearance.tint.a, greaterThanOrEqualTo(0.82));
+
+        final lens = GlassPresets.resolve(
+          brightness: Brightness.light,
+          profile: GlassOpticalProfile.regular,
+          role: GlassSurfaceRole.clearLens,
+        );
+        expect(lens.settings.highlight, lessThanOrEqualTo(0.70));
+        expect(lens.settings.dispersion, lessThan(0.0));
+        expect(lens.settings.frost, 0.0);
+      },
+    );
+
+    testWidgets(
+      'GlassContainer auto-joins BackdropGroup and routes visibility through LiquidGlassVisibility in glass mode',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            BackdropGroup(
+              child: const GlassContainer(
+                useOwnLayer: true,
+                visibility: 0.5,
+                child: SizedBox(width: 80, height: 40),
+              ),
+            ),
+          ),
+        );
+
+        final layer = tester.widget<LiquidGlassLayer>(
+          find.byType(LiquidGlassLayer),
+        );
+        expect(layer.useBackdropGroup, isTrue);
+        expect(find.byType(LiquidGlassVisibility), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.byType(LiquidGlass),
+            matching: find.byType(Opacity),
+          ),
+          findsNothing,
+        );
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            const GlassTheme(
+              data: GlassThemeData(reduceTransparency: true),
+              child: GlassContainer(
+                visibility: 0.5,
+                child: SizedBox(width: 80, height: 40),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byType(LiquidGlassVisibility), findsNothing);
+        expect(find.byType(Opacity), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'GlassContainer preserves child State across visibility 0.5 -> 1.0 -> 0.5 in all modes',
+      (tester) async {
+        for (final mode in ['glass', 'reduceTransparency', 'solid']) {
+          final childKey = GlobalKey();
+          Future<void> pumpAt(double visibility) {
+            return tester.pumpWidget(
+              wrapCupertinoApp(
+                GlassTheme(
+                  data: GlassThemeData(
+                    reduceTransparency: mode == 'reduceTransparency',
+                  ),
+                  child: GlassContainer(
+                    useOwnLayer: mode == 'glass',
+                    surfaceStyle: mode == 'solid'
+                        ? GlassSurfaceStyle.solid
+                        : null,
+                    visibility: visibility,
+                    child: _StatefulProbe(key: childKey),
+                  ),
+                ),
+              ),
+            );
+          }
+
+          await pumpAt(0.5);
+          final initialState = tester.state(find.byKey(childKey));
+          if (mode == 'glass') {
+            expect(
+              find.ancestor(
+                of: find.byType(LiquidGlass),
+                matching: find.byType(Opacity),
+              ),
+              findsNothing,
+            );
+          }
+
+          await pumpAt(1.0);
+          expect(tester.state(find.byKey(childKey)), same(initialState));
+
+          await pumpAt(0.5);
+          expect(tester.state(find.byKey(childKey)), same(initialState));
+        }
+      },
+    );
+
+    testWidgets(
+      'GlassLayer auto-joins BackdropGroup and both GlassLayer and GlassContainer honor useBackdropGroup: false',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            BackdropGroup(
+              child: const Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GlassLayer(child: SizedBox(width: 40, height: 20)),
+                  GlassLayer(
+                    useBackdropGroup: false,
+                    child: SizedBox(width: 40, height: 20),
+                  ),
+                  GlassContainer(
+                    useOwnLayer: true,
+                    useBackdropGroup: false,
+                    child: SizedBox(width: 40, height: 20),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final layers = tester
+            .widgetList<LiquidGlassLayer>(find.byType(LiquidGlassLayer))
+            .toList();
+        expect(layers, hasLength(3));
+        expect(layers[0].useBackdropGroup, isTrue);
+        expect(layers[1].useBackdropGroup, isFalse);
+        expect(layers[2].useBackdropGroup, isFalse);
+      },
+    );
   });
+}
+
+class _StatefulProbe extends StatefulWidget {
+  const _StatefulProbe({super.key});
+
+  @override
+  State<_StatefulProbe> createState() => _StatefulProbeState();
+}
+
+class _StatefulProbeState extends State<_StatefulProbe> {
+  @override
+  Widget build(BuildContext context) => const SizedBox(width: 80, height: 40);
 }

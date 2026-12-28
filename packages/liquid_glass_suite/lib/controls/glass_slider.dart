@@ -23,8 +23,8 @@ class GlassSlider extends StatefulWidget {
     this.activeColor,
     this.inactiveColor,
     this.trackHeight = 6,
-    this.thumbWidth = 34,
-    this.thumbHeight = 22,
+    this.thumbWidth = 37,
+    this.thumbHeight = 24,
     this.semanticLabel,
     this.enableHaptics = true,
   }) : assert(max >= min, 'max must be >= min');
@@ -146,10 +146,15 @@ class _GlassSliderState extends State<GlassSlider>
     );
   }
 
-  double _rawNormalizedForLocalX(double localX, double width) {
+  double _rawNormalizedForLocalX(
+    double localX,
+    double width, {
+    required bool isRtl,
+  }) {
     final halfThumb = widget.thumbWidth / 2;
     final usable = (width - widget.thumbWidth).clamp(1.0, double.infinity);
-    return (localX - halfThumb) / usable;
+    final effectiveX = isRtl ? (width - localX) : localX;
+    return (effectiveX - halfThumb) / usable;
   }
 
   double _valueFromNormalized(double t) {
@@ -159,10 +164,11 @@ class _GlassSliderState extends State<GlassSlider>
   void _updateFromLocalX(
     double localX,
     double totalWidth, {
+    required bool isRtl,
     required bool allowOverscroll,
     bool isStart = false,
   }) {
-    final rawT = _rawNormalizedForLocalX(localX, totalWidth);
+    final rawT = _rawNormalizedForLocalX(localX, totalWidth, isRtl: isRtl);
     final next = _valueFromNormalized(rawT);
 
     final side = rawT <= 0.0 ? -1 : (rawT >= 1.0 ? 1 : 0);
@@ -206,13 +212,23 @@ class _GlassSliderState extends State<GlassSlider>
 
   @override
   Widget build(BuildContext context) {
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
     final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
-    final theme = GlassTheme.of(context);
+    final colors = GlassTheme.colorsOf(context);
     final highContrast = GlassTheme.highContrastOf(context);
-    final activeColor = widget.activeColor ?? theme.accentColor;
-    final inactiveColor =
+    final rawActiveColor = widget.activeColor ?? colors.accent;
+    final rawInactiveColor =
         widget.inactiveColor ??
         (isDark ? const Color(0x30FFFFFF) : const Color(0x1F000000));
+    final activeColor = _enabled
+        ? rawActiveColor
+        : rawActiveColor.withValues(alpha: rawActiveColor.a * 0.45);
+    final inactiveColor = _enabled
+        ? rawInactiveColor
+        : rawInactiveColor.withValues(alpha: rawInactiveColor.a * 0.45);
+    final restingThumbColor = _enabled
+        ? CupertinoColors.white
+        : CupertinoColors.white.withValues(alpha: 0.45);
 
     final controlHeight = widget.thumbHeight > 32
         ? widget.thumbHeight + 6
@@ -242,6 +258,7 @@ class _GlassSliderState extends State<GlassSlider>
                     _updateFromLocalX(
                       d.localPosition.dx,
                       totalWidth,
+                      isRtl: isRtl,
                       allowOverscroll: false,
                       isStart: true,
                     );
@@ -267,6 +284,7 @@ class _GlassSliderState extends State<GlassSlider>
                     _updateFromLocalX(
                       d.localPosition.dx,
                       totalWidth,
+                      isRtl: isRtl,
                       allowOverscroll: true,
                       isStart: true,
                     );
@@ -276,6 +294,7 @@ class _GlassSliderState extends State<GlassSlider>
                 ? (d) => _updateFromLocalX(
                     d.localPosition.dx,
                     totalWidth,
+                    isRtl: isRtl,
                     allowOverscroll: true,
                   )
                 : null,
@@ -306,15 +325,18 @@ class _GlassSliderState extends State<GlassSlider>
                     _lensController.value,
                   );
                   final overscroll = _overscrollController.value;
+                  final visualOverscroll = isRtl ? -overscroll : overscroll;
                   final thumbScale = ui.lerpDouble(1.0, 1.14, lensT)!;
-                  final thumbLeft = usableWidth * t;
+                  final visualT = isRtl ? 1.0 - t : t;
+                  final thumbLeft = usableWidth * visualT;
                   final thumbCenterX = thumbLeft + widget.thumbWidth / 2;
+                  final activeWidth = isRtl
+                      ? (totalWidth - thumbCenterX).clamp(0.0, totalWidth)
+                      : thumbCenterX.clamp(0.0, totalWidth);
                   final trackTop = (controlHeight - widget.trackHeight) / 2;
                   final thumbTop = (controlHeight - widget.thumbHeight) / 2;
-                  final stretchAmount = (overscroll.abs() / totalWidth).clamp(
-                    0.0,
-                    0.06,
-                  );
+                  final stretchAmount = (visualOverscroll.abs() / totalWidth)
+                      .clamp(0.0, 0.06);
 
                   Widget content = Stack(
                     clipBehavior: Clip.none,
@@ -342,9 +364,10 @@ class _GlassSliderState extends State<GlassSlider>
                         ),
                       ),
                       Positioned(
-                        left: 0,
+                        left: isRtl ? null : 0,
+                        right: isRtl ? 0 : null,
                         top: trackTop,
-                        width: thumbCenterX.clamp(0.0, totalWidth),
+                        width: activeWidth,
                         height: widget.trackHeight,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
@@ -365,14 +388,22 @@ class _GlassSliderState extends State<GlassSlider>
                           shape: LiquidRoundedSuperellipse(
                             borderRadius: widget.thumbHeight / 2,
                           ),
-                          restingColor: CupertinoColors.white,
-                          restingShadows: const [
-                            BoxShadow(
-                              color: Color(0x38000000),
-                              blurRadius: 7,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
+                          restingColor: restingThumbColor,
+                          restingShadows: _enabled
+                              ? const [
+                                  BoxShadow(
+                                    color: Color(0x26000000),
+                                    blurRadius: 6,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ]
+                              : const [
+                                  BoxShadow(
+                                    color: Color(0x14000000),
+                                    blurRadius: 6,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
                           scaleX: thumbScale,
                           scaleY: thumbScale,
                         ),
@@ -380,11 +411,11 @@ class _GlassSliderState extends State<GlassSlider>
                     ],
                   );
 
-                  if (overscroll != 0.0) {
+                  if (visualOverscroll != 0.0) {
                     content = Transform.translate(
-                      offset: Offset(overscroll * 0.5, 0.0),
+                      offset: Offset(visualOverscroll * 0.5, 0.0),
                       child: Transform.scale(
-                        alignment: overscroll > 0.0
+                        alignment: visualOverscroll > 0.0
                             ? Alignment.centerLeft
                             : Alignment.centerRight,
                         scaleX: 1.0 + stretchAmount,
@@ -400,9 +431,6 @@ class _GlassSliderState extends State<GlassSlider>
           ),
         );
 
-        if (!_enabled) {
-          slider = Opacity(opacity: 0.45, child: slider);
-        }
         return slider;
       },
     );

@@ -1,0 +1,20 @@
+name: NativeReference
+options:
+  bundleIdPrefix: dev.liquidglass
+  deploymentTarget:
+    iOS: "27.2"
+  xcodeVersion: "27.2"
+targets:
+  NativeReference:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        PRODUCT_BUNDLE_IDENTIFIER: dev.liquidglass.nativeReference
+        INFOPLIST_FILE: Sources/Info.plist
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGNING_ALLOWED: NO
+        TARGETED_DEVICE_FAMILY: "1,2"

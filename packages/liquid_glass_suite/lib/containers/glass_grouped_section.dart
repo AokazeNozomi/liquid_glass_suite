@@ -38,7 +38,7 @@ class GlassGroupedSection extends StatelessWidget {
       if (i > 0) {
         separated.add(
           Padding(
-            padding: const EdgeInsets.only(left: 16),
+            padding: const EdgeInsetsDirectional.only(start: 16),
             child: Container(
               height: highContrast ? 0.8 : 0.5,
               color: separatorColor,
