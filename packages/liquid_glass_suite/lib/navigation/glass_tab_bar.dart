@@ -12,6 +12,7 @@ import '../inputs/glass_search_bar.dart';
 import '../motion/glass_scroll_edge_effect.dart';
 import '../surfaces/glass_container.dart';
 import '../surfaces/glass_lens_thumb.dart';
+import '../surfaces/glass_vibrant_tint.dart';
 import '../theme/glass_layer.dart';
 import '../theme/glass_presets.dart';
 import '../theme/glass_theme.dart';
@@ -204,9 +205,6 @@ class _GlassTabBarState extends State<GlassTabBar>
     stiffness: 380.0,
     damping: 29.0,
   );
-  static const List<Shadow> _darkGlassAccentShadows = [
-    Shadow(color: Color(0x52000000), blurRadius: 4, offset: Offset(0, 0.5)),
-  ];
 
   late final AnimationController _positionController;
   late final AnimationController _lensController;
@@ -602,8 +600,8 @@ class _GlassTabBarState extends State<GlassTabBar>
     required double? explicitWidth,
     required bool isRtl,
     required Color restingFill,
+    required BlendMode? restingBlendMode,
     required Color activeColor,
-    List<Shadow>? activeShadows,
     required Color inactiveColor,
     required Color badgeColor,
     required double radius,
@@ -721,6 +719,7 @@ class _GlassTabBarState extends State<GlassTabBar>
                               borderRadius: innerRadius,
                             ),
                             restingColor: restingFill,
+                            restingBlendMode: restingBlendMode,
                             restingMinOpacity: 0.14,
                             restingShadows: const [],
                             scaleX: activeTransform ? scale + squash : 1.0,
@@ -743,7 +742,6 @@ class _GlassTabBarState extends State<GlassTabBar>
                                     color: i == activeIdx
                                         ? activeColor
                                         : inactiveColor,
-                                    activeShadows: activeShadows,
                                     badgeColor: badgeColor,
                                     onTap: () => _handleTap(i),
                                   ),
@@ -781,13 +779,17 @@ class _GlassTabBarState extends State<GlassTabBar>
     double? width,
     required double height,
     required double radius,
-    required Color activeColor,
-    List<Shadow>? activeShadows,
+    required Color iconColor,
+    required bool useVibrantAccent,
     required String semanticLabel,
     required VoidCallback onTap,
     required bool grouped,
   }) {
     final activeItem = widget.items[_clampedIndex(widget.selectedIndex)];
+    final iconWidget = IconTheme.merge(
+      data: IconThemeData(size: 22, color: iconColor),
+      child: activeItem.activeIcon ?? activeItem.icon,
+    );
     return GlassContainer(
       width: width,
       height: height,
@@ -808,14 +810,9 @@ class _GlassTabBarState extends State<GlassTabBar>
             behavior: HitTestBehavior.opaque,
             onTap: onTap,
             child: Center(
-              child: IconTheme.merge(
-                data: IconThemeData(
-                  size: 22,
-                  color: activeColor,
-                  shadows: activeShadows,
-                ),
-                child: activeItem.activeIcon ?? activeItem.icon,
-              ),
+              child: useVibrantAccent
+                  ? GlassVibrantTint(color: iconColor, child: iconWidget)
+                  : iconWidget,
             ),
           ),
         ),
@@ -912,15 +909,15 @@ class _GlassTabBarState extends State<GlassTabBar>
         ? 0.0
         : (radius - widget.padding.top).clamp(0.0, radius);
 
+    final useDarkSoftLightPill =
+        widget.selectedColor == null && !reduceTransparency && isDark;
     final restingFill =
         widget.selectedColor ??
         (reduceTransparency
             ? (isDark ? const Color(0xFF3A3A3C) : const Color(0xFFE5E5EA))
-            : (isDark ? const Color(0x30000000) : const Color(0x14000000)));
-    final activeColor = colors.accentLink;
-    final activeShadows = (isDark && !reduceTransparency)
-        ? _darkGlassAccentShadows
-        : null;
+            : (isDark ? const Color(0xE6101010) : const Color(0x14000000)));
+    final restingBlendMode = useDarkSoftLightPill ? BlendMode.softLight : null;
+    final activeColor = colors.accent;
     final inactiveColor = colors.labelPrimary;
     final trailingAction = widget.trailingAction;
     final search = widget.search;
@@ -935,8 +932,8 @@ class _GlassTabBarState extends State<GlassTabBar>
         explicitWidth: null,
         isRtl: isRtl,
         restingFill: restingFill,
+        restingBlendMode: restingBlendMode,
         activeColor: activeColor,
-        activeShadows: activeShadows,
         inactiveColor: inactiveColor,
         badgeColor: colors.destructive,
         radius: radius,
@@ -1014,17 +1011,18 @@ class _GlassTabBarState extends State<GlassTabBar>
               )!;
               final activeItem =
                   widget.items[_clampedIndex(widget.selectedIndex)];
+              final isSearchReturn = searchT > 0.5;
               final leadingWidget = showCompactLeading
                   ? _buildCompactTabPill(
                       width: tabW,
                       height: tabHeight,
                       radius: math.min(radius, tabHeight / 2),
-                      activeColor: activeColor,
-                      activeShadows: activeShadows,
-                      semanticLabel: searchT > 0.5
+                      iconColor: isSearchReturn ? inactiveColor : activeColor,
+                      useVibrantAccent: !isSearchReturn,
+                      semanticLabel: isSearchReturn
                           ? 'Close search'
                           : 'Expand tabs (${activeItem.label})',
-                      onTap: searchT > 0.5
+                      onTap: isSearchReturn
                           ? _deactivateSearch
                           : _expandFromMinimizedPill,
                       grouped: useBlendGroup,
@@ -1033,8 +1031,8 @@ class _GlassTabBarState extends State<GlassTabBar>
                       explicitWidth: tabW,
                       isRtl: isRtl,
                       restingFill: restingFill,
+                      restingBlendMode: restingBlendMode,
                       activeColor: activeColor,
-                      activeShadows: activeShadows,
                       inactiveColor: inactiveColor,
                       badgeColor: colors.destructive,
                       radius: radius,
@@ -1081,8 +1079,8 @@ class _GlassTabBarState extends State<GlassTabBar>
                     width: null,
                     height: tabHeight,
                     radius: math.min(radius, tabHeight / 2),
-                    activeColor: activeColor,
-                    activeShadows: activeShadows,
+                    iconColor: activeColor,
+                    useVibrantAccent: true,
                     semanticLabel: 'Expand tabs (${activeItem.label})',
                     onTap: _expandFromMinimizedPill,
                     grouped: false,
@@ -1091,8 +1089,8 @@ class _GlassTabBarState extends State<GlassTabBar>
                     explicitWidth: null,
                     isRtl: isRtl,
                     restingFill: restingFill,
+                    restingBlendMode: restingBlendMode,
                     activeColor: activeColor,
-                    activeShadows: activeShadows,
                     inactiveColor: inactiveColor,
                     badgeColor: colors.destructive,
                     radius: radius,
@@ -1217,7 +1215,6 @@ class _TabButton extends StatelessWidget {
     required this.item,
     required this.isSelected,
     required this.color,
-    this.activeShadows,
     required this.badgeColor,
     required this.onTap,
   });
@@ -1225,7 +1222,6 @@ class _TabButton extends StatelessWidget {
   final GlassTabItem item;
   final bool isSelected;
   final Color color;
-  final List<Shadow>? activeShadows;
   final Color badgeColor;
   final VoidCallback onTap;
 
@@ -1238,6 +1234,23 @@ class _TabButton extends StatelessWidget {
     final fullLabel = hasBadge
         ? '$semanticBase, $badgeText unread'
         : semanticBase;
+
+    final iconGlyph = IconTheme.merge(
+      data: IconThemeData(size: 22, color: color),
+      child: isSelected ? (item.activeIcon ?? item.icon) : item.icon,
+    );
+    final labelText = Text(
+      item.label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.0,
+        color: color,
+        decoration: TextDecoration.none,
+      ),
+    );
 
     return Semantics(
       button: true,
@@ -1255,16 +1268,9 @@ class _TabButton extends StatelessWidget {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  IconTheme.merge(
-                    data: IconThemeData(
-                      size: 22,
-                      color: color,
-                      shadows: isSelected ? activeShadows : null,
-                    ),
-                    child: isSelected
-                        ? (item.activeIcon ?? item.icon)
-                        : item.icon,
-                  ),
+                  isSelected
+                      ? GlassVibrantTint(color: color, child: iconGlyph)
+                      : iconGlyph,
                   if (hasBadge)
                     PositionedDirectional(
                       top: -4,
@@ -1296,19 +1302,9 @@ class _TabButton extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 2),
-              Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.0,
-                  color: color,
-                  shadows: isSelected ? activeShadows : null,
-                  decoration: TextDecoration.none,
-                ),
-              ),
+              isSelected
+                  ? GlassVibrantTint(color: color, child: labelText)
+                  : labelText,
             ],
           ),
         ),

@@ -4,6 +4,7 @@ import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
 import '../feedback/glass_feedback.dart';
 import '../surfaces/glass_container.dart';
+import '../surfaces/glass_vibrant_tint.dart';
 import '../theme/glass_colors.dart';
 import '../theme/glass_presets.dart';
 import '../theme/glass_theme.dart';
@@ -180,18 +181,10 @@ class _GlassSidebarState<T> extends State<GlassSidebar<T>> {
     widget.onSelected(item.value);
   }
 
-  static const List<Shadow> _darkGlassAccentShadows = [
-    Shadow(color: Color(0x52000000), blurRadius: 4, offset: Offset(0, 0.5)),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final colors = GlassTheme.colorsOf(context);
-    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
-    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
-    final selectedIconShadows = (isDark && !reduceTransparency)
-        ? _darkGlassAccentShadows
-        : null;
+    final highContrast = GlassTheme.highContrastOf(context);
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final reduceMotion = GlassTheme.reduceMotionOf(context);
     final duration = reduceMotion
@@ -210,7 +203,7 @@ class _GlassSidebarState<T> extends State<GlassSidebar<T>> {
             isExpanded: _isSectionExpanded(i),
             isRtl: isRtl,
             colors: colors,
-            selectedIconShadows: selectedIconShadows,
+            highContrast: highContrast,
             animationDuration: duration,
             onToggleExpanded: () => _toggleSection(i),
             onItemActivate: _handleItemActivate,
@@ -284,7 +277,7 @@ class _SidebarSectionView<T> extends StatelessWidget {
     required this.isExpanded,
     required this.isRtl,
     required this.colors,
-    this.selectedIconShadows,
+    required this.highContrast,
     required this.animationDuration,
     required this.onToggleExpanded,
     required this.onItemActivate,
@@ -295,7 +288,7 @@ class _SidebarSectionView<T> extends StatelessWidget {
   final bool isExpanded;
   final bool isRtl;
   final GlassColors colors;
-  final List<Shadow>? selectedIconShadows;
+  final bool highContrast;
   final Duration animationDuration;
   final VoidCallback onToggleExpanded;
   final ValueChanged<GlassSidebarItem<T>> onItemActivate;
@@ -312,7 +305,7 @@ class _SidebarSectionView<T> extends StatelessWidget {
             item: section.items[i],
             isSelected: section.items[i].value == selectedValue,
             colors: colors,
-            selectedIconShadows: selectedIconShadows,
+            highContrast: highContrast,
             animationDuration: animationDuration,
             onActivate: () => onItemActivate(section.items[i]),
           ),
@@ -428,7 +421,7 @@ class _SidebarSectionHeaderState extends State<_SidebarSectionHeader> {
         : const Color(0x00000000);
     final border = _focused
         ? Border.all(
-            color: widget.colors.accentLink.withValues(alpha: 0.75),
+            color: widget.colors.accent.withValues(alpha: 0.75),
             width: 1.5,
           )
         : null;
@@ -503,7 +496,7 @@ class _SidebarItemRow<T> extends StatefulWidget {
     required this.item,
     required this.isSelected,
     required this.colors,
-    this.selectedIconShadows,
+    required this.highContrast,
     required this.animationDuration,
     required this.onActivate,
   });
@@ -511,7 +504,7 @@ class _SidebarItemRow<T> extends StatefulWidget {
   final GlassSidebarItem<T> item;
   final bool isSelected;
   final GlassColors colors;
-  final List<Shadow>? selectedIconShadows;
+  final bool highContrast;
   final Duration animationDuration;
   final VoidCallback onActivate;
 
@@ -536,6 +529,7 @@ class _SidebarItemRowState<T> extends State<_SidebarItemRow<T>> {
     final colors = widget.colors;
     final isSelected = widget.isSelected;
     final enabled = item.enabled;
+    final isActiveSelected = isSelected && enabled;
 
     final badgeCount = item.badgeCount ?? 0;
     final hasBadge = badgeCount > 0;
@@ -543,38 +537,48 @@ class _SidebarItemRowState<T> extends State<_SidebarItemRow<T>> {
     final semanticBase = item.semanticLabel ?? item.label;
     final fullLabel = hasBadge ? '$semanticBase, $badgeText' : semanticBase;
 
-    final Color iconColor;
+    final Color leadingColor;
     final Color textColor;
+    final Color trailingColor;
     if (!enabled) {
-      iconColor = colors.labelTertiary.withValues(alpha: 0.42);
-      textColor = colors.labelTertiary.withValues(alpha: 0.42);
-    } else if (isSelected) {
-      iconColor = colors.accentLink;
-      textColor = colors.labelPrimary;
+      final muted = colors.labelTertiary.withValues(alpha: 0.42);
+      leadingColor = muted;
+      textColor = muted;
+      trailingColor = muted;
+    } else if (isActiveSelected) {
+      leadingColor = CupertinoColors.white;
+      textColor = CupertinoColors.white;
+      trailingColor = CupertinoColors.white;
     } else {
-      iconColor = colors.labelSecondary;
+      leadingColor = colors.accent;
       textColor = colors.labelPrimary;
+      trailingColor = colors.labelSecondary;
     }
 
     final Color backgroundColor;
-    if (!enabled) {
+    if (!enabled || isActiveSelected) {
       backgroundColor = const Color(0x00000000);
-    } else if (isSelected) {
-      backgroundColor = colors.selectedFill;
     } else if (_hovered) {
       backgroundColor = colors.hoverFill;
     } else {
       backgroundColor = const Color(0x00000000);
     }
 
-    final border = (enabled && _focused)
-        ? Border.all(
-            color: colors.accentLink.withValues(alpha: 0.8),
-            width: 1.5,
-          )
-        : (isSelected && enabled)
-        ? Border.all(color: colors.subtleBorder, width: 0.5)
-        : Border.all(color: const Color(0x00000000), width: 0.5);
+    final Border? border;
+    if (!enabled) {
+      border = null;
+    } else if (_focused) {
+      border = Border.all(
+        color: isActiveSelected
+            ? CupertinoColors.white
+            : colors.accent.withValues(alpha: 0.8),
+        width: 1.5,
+      );
+    } else if (isActiveSelected && widget.highContrast) {
+      border = Border.all(color: CupertinoColors.white, width: 1.0);
+    } else {
+      border = null;
+    }
 
     final badgeBackground = enabled
         ? colors.destructive
@@ -583,19 +587,18 @@ class _SidebarItemRowState<T> extends State<_SidebarItemRow<T>> {
         ? CupertinoColors.white
         : CupertinoColors.white.withValues(alpha: 0.65);
 
+    final rawLeadingIcon = IconTheme.merge(
+      data: IconThemeData(size: 19, color: leadingColor),
+      child: isSelected ? (item.activeIcon ?? item.icon) : item.icon,
+    );
+    final leadingIcon = (enabled && !isActiveSelected)
+        ? GlassVibrantTint(color: colors.accent, child: rawLeadingIcon)
+        : rawLeadingIcon;
+
     final leadingAndLabel = ExcludeSemantics(
       child: Row(
         children: [
-          IconTheme.merge(
-            data: IconThemeData(
-              size: 19,
-              color: iconColor,
-              shadows: isSelected && enabled
-                  ? widget.selectedIconShadows
-                  : null,
-            ),
-            child: isSelected ? (item.activeIcon ?? item.icon) : item.icon,
-          ),
+          leadingIcon,
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -637,6 +640,49 @@ class _SidebarItemRowState<T> extends State<_SidebarItemRow<T>> {
       ),
     );
 
+    final rowContent = AnimatedContainer(
+      duration: widget.animationDuration,
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(12),
+        border: border,
+      ),
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: 10,
+        vertical: 8,
+      ),
+      child: Row(
+        children: [
+          Expanded(child: leadingAndLabel),
+          if (item.trailing != null) ...[
+            const SizedBox(width: 8),
+            DefaultTextStyle.merge(
+              style: TextStyle(color: trailingColor),
+              child: IconTheme.merge(
+                data: IconThemeData(size: 16, color: trailingColor),
+                child: item.trailing!,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    final visual = isActiveSelected
+        ? Stack(
+            children: [
+              Positioned.fill(
+                child: GlassVibrantTint.fill(
+                  color: colors.accent,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              rowContent,
+            ],
+          )
+        : rowContent;
+
     return FocusableActionDetector(
       enabled: enabled,
       mouseCursor: enabled
@@ -667,37 +713,7 @@ class _SidebarItemRowState<T> extends State<_SidebarItemRow<T>> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: enabled ? widget.onActivate : null,
-          child: AnimatedContainer(
-            duration: widget.animationDuration,
-            curve: Curves.easeOutCubic,
-            decoration: BoxDecoration(
-              color: backgroundColor,
-              borderRadius: BorderRadius.circular(12),
-              border: border,
-            ),
-            padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: 10,
-              vertical: 8,
-            ),
-            child: Row(
-              children: [
-                Expanded(child: leadingAndLabel),
-                if (item.trailing != null) ...[
-                  const SizedBox(width: 8),
-                  IconTheme.merge(
-                    data: IconThemeData(
-                      size: 16,
-                      color: iconColor,
-                      shadows: isSelected && enabled
-                          ? widget.selectedIconShadows
-                          : null,
-                    ),
-                    child: item.trailing!,
-                  ),
-                ],
-              ],
-            ),
-          ),
+          child: visual,
         ),
       ),
     );

@@ -156,7 +156,7 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
       placeholder: widget.placeholder,
       placeholderStyle: TextStyle(fontSize: 15, color: secondary),
       style: TextStyle(fontSize: 15, letterSpacing: -0.15, color: fg),
-      cursorColor: colors.accentLink,
+      cursorColor: colors.accent,
     );
     if (hasCancelAction) {
       textField = CallbackShortcuts(

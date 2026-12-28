@@ -43,6 +43,7 @@ export 'overlays/glass_morph_container.dart';
 export 'overlays/glass_popover.dart';
 export 'surfaces/glass_container.dart';
 export 'surfaces/glass_lens_thumb.dart';
+export 'surfaces/glass_vibrant_tint.dart';
 export 'theme/glass_colors.dart';
 export 'theme/glass_layer.dart';
 export 'theme/glass_presets.dart';

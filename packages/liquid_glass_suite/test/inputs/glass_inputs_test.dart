@@ -405,26 +405,31 @@ void main() {
     );
 
     testWidgets(
-      'GlassSearchBar and GlassTextField use vibrant dark accentLink for cursorColor',
+      'GlassSearchBar and GlassTextField use canonical accent for cursorColor',
       (tester) async {
-        await tester.pumpWidget(
-          wrapCupertinoApp(
-            const Column(
-              children: [
-                GlassSearchBar(placeholder: 'Search'),
-                GlassTextField(placeholder: 'Name'),
-              ],
+        for (final brightness in [Brightness.dark, Brightness.light]) {
+          await tester.pumpWidget(
+            wrapCupertinoApp(
+              const Column(
+                children: [
+                  GlassSearchBar(placeholder: 'Search'),
+                  GlassTextField(placeholder: 'Name'),
+                ],
+              ),
+              rootBrightness: brightness,
+              theme: GlassThemeData(brightness: brightness),
             ),
-            rootBrightness: Brightness.dark,
-            theme: const GlassThemeData(brightness: Brightness.dark),
-          ),
-        );
-        final fields = tester
-            .widgetList<CupertinoTextField>(find.byType(CupertinoTextField))
-            .toList();
-        expect(fields, hasLength(2));
-        for (final field in fields) {
-          expect(field.cursorColor, GlassColors.dark.accentLink);
+          );
+          final expected = brightness == Brightness.dark
+              ? GlassColors.dark.accent
+              : GlassColors.light.accent;
+          final fields = tester
+              .widgetList<CupertinoTextField>(find.byType(CupertinoTextField))
+              .toList();
+          expect(fields, hasLength(2));
+          for (final field in fields) {
+            expect(field.cursorColor, expected);
+          }
         }
       },
     );

@@ -33,9 +33,10 @@ class GlassColors {
   /// active controls paired with white foregrounds.
   final Color accent;
 
-  /// Higher-luminance foreground accent used for active icons, tab labels,
-  /// links, checkmarks, and text cursors rendered directly over translucent
-  /// glass surfaces.
+  /// Higher-luminance foreground accent retained for standalone text links and
+  /// companion-kit non-glass tinted accents (`adaptive_fold_kit`,
+  /// `liquid_glass_media`). Live glass foreground icons, labels, and selection
+  /// pills use [accent] through `GlassVibrantTint`.
   final Color accentLink;
   final Color destructive;
   final Color cardFill;
@@ -54,7 +55,7 @@ class GlassColors {
     labelSecondary: Color(0xCCFFFFFF),
     labelTertiary: Color(0x99FFFFFF),
     accent: Color(0xFF0091FF),
-    accentLink: Color(0xFF4CD4FF),
+    accentLink: Color(0xFF3DA6FF),
     destructive: Color(0xFFFF453A),
     cardFill: Color(0xFF16181F),
     cardBorder: Color(0x1EFFFFFF),
@@ -103,11 +104,15 @@ class GlassColors {
       labelTertiary: highContrast
           ? (isDark ? const Color(0xCCFFFFFF) : const Color(0xB81C1C1E))
           : null,
-      accent: accentColor,
+      accent:
+          accentColor ??
+          (highContrast
+              ? (isDark ? const Color(0xFF409CFF) : const Color(0xFF0066CC))
+              : null),
       accentLink:
           accentColor ??
           (highContrast
-              ? (isDark ? const Color(0xFF7AE0FF) : const Color(0xFF0066CC))
+              ? (isDark ? const Color(0xFF64B8FF) : const Color(0xFF0066CC))
               : null),
       cardBorder: highContrast
           ? (isDark ? const Color(0x52FFFFFF) : const Color(0x40000000))

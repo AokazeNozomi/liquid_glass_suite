@@ -1,6 +1,7 @@
 import 'dart:ui' show Tristate;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
@@ -516,13 +517,13 @@ void main() {
     );
 
     testWidgets(
-      'uses vibrant dark accentLink with legibility shadow only on dark glass',
+      'renders native white-on-accent selected row with zero drop shadows',
       (tester) async {
-        IconThemeData selectedIconTheme() => tester
+        IconThemeData iconThemeFor(IconData icon) => tester
             .widget<IconTheme>(
               find
                   .ancestor(
-                    of: find.byIcon(CupertinoIcons.tray_fill),
+                    of: find.byIcon(icon),
                     matching: find.byType(IconTheme),
                   )
                   .first,
@@ -548,12 +549,6 @@ void main() {
                       icon: Icon(CupertinoIcons.star),
                       label: 'Starred',
                     ),
-                    GlassSidebarItem<_NavDest>(
-                      value: _NavDest.archive,
-                      icon: Icon(CupertinoIcons.archivebox),
-                      label: 'Archive',
-                      enabled: false,
-                    ),
                   ],
                 ),
               ],
@@ -564,34 +559,23 @@ void main() {
             theme: const GlassThemeData(brightness: Brightness.dark),
           ),
         );
-        final darkTheme = selectedIconTheme();
-        expect(darkTheme.color, GlassColors.dark.accentLink);
-        expect(darkTheme.shadows, isNotEmpty);
-
-        final darkTrailingTheme = tester
-            .widget<IconTheme>(
-              find
-                  .ancestor(
-                    of: find.byIcon(CupertinoIcons.pin_fill),
-                    matching: find.byType(IconTheme),
-                  )
-                  .first,
-            )
-            .data;
-        expect(darkTrailingTheme.color, GlassColors.dark.accentLink);
-        expect(darkTrailingTheme.shadows, isNotEmpty);
-
-        final unselectedTheme = tester
-            .widget<IconTheme>(
-              find
-                  .ancestor(
-                    of: find.byIcon(CupertinoIcons.star),
-                    matching: find.byType(IconTheme),
-                  )
-                  .first,
-            )
-            .data;
-        expect(unselectedTheme.shadows, isNull);
+        final darkTheme = iconThemeFor(CupertinoIcons.tray_fill);
+        final darkLabel = tester.widget<Text>(find.text('Inbox')).style!;
+        final darkTrailingTheme = iconThemeFor(CupertinoIcons.pin_fill);
+        expect(darkTheme.color, CupertinoColors.white);
+        expect(darkTheme.shadows, isNull);
+        expect(darkLabel.color, CupertinoColors.white);
+        expect(darkTrailingTheme.color, CupertinoColors.white);
+        expect(darkTrailingTheme.shadows, isNull);
+        // Selected enabled row pill + unselected enabled Starred leading icon.
+        expect(find.byType(GlassVibrantTint), findsNWidgets(2));
+        expect(
+          find.ancestor(
+            of: find.byIcon(CupertinoIcons.star),
+            matching: find.byType(GlassVibrantTint),
+          ),
+          findsOneWidget,
+        );
 
         await tester.pumpWidget(
           wrapCupertinoApp(
@@ -616,28 +600,24 @@ void main() {
             theme: const GlassThemeData(brightness: Brightness.dark),
           ),
         );
-        final disabledSelectedTheme = tester
-            .widget<IconTheme>(
-              find
-                  .ancestor(
-                    of: find.byIcon(CupertinoIcons.archivebox),
-                    matching: find.byType(IconTheme),
-                  )
-                  .first,
-            )
-            .data;
+        final disabledSelectedTheme = iconThemeFor(CupertinoIcons.archivebox);
+        final disabledLabel = tester.widget<Text>(find.text('Archive')).style!;
+        final disabledTrailingTheme = iconThemeFor(CupertinoIcons.pin_fill);
+        expect(
+          disabledSelectedTheme.color,
+          GlassColors.dark.labelTertiary.withValues(alpha: 0.42),
+        );
         expect(disabledSelectedTheme.shadows, isNull);
-        final disabledSelectedTrailingTheme = tester
-            .widget<IconTheme>(
-              find
-                  .ancestor(
-                    of: find.byIcon(CupertinoIcons.pin_fill),
-                    matching: find.byType(IconTheme),
-                  )
-                  .first,
-            )
-            .data;
-        expect(disabledSelectedTrailingTheme.shadows, isNull);
+        expect(
+          disabledLabel.color,
+          GlassColors.dark.labelTertiary.withValues(alpha: 0.42),
+        );
+        expect(
+          disabledTrailingTheme.color,
+          GlassColors.dark.labelTertiary.withValues(alpha: 0.42),
+        );
+        expect(disabledTrailingTheme.shadows, isNull);
+        expect(find.byType(GlassVibrantTint), findsNothing);
 
         await tester.pumpWidget(
           wrapCupertinoApp(
@@ -650,9 +630,11 @@ void main() {
             theme: const GlassThemeData(brightness: Brightness.light),
           ),
         );
-        final lightTheme = selectedIconTheme();
-        expect(lightTheme.color, GlassColors.light.accentLink);
+        final lightTheme = iconThemeFor(CupertinoIcons.tray_fill);
+        final lightLabel = tester.widget<Text>(find.text('Inbox')).style!;
+        expect(lightTheme.color, CupertinoColors.white);
         expect(lightTheme.shadows, isNull);
+        expect(lightLabel.color, CupertinoColors.white);
 
         await tester.pumpWidget(
           wrapCupertinoApp(
@@ -668,9 +650,54 @@ void main() {
             ),
           ),
         );
-        final opaqueDarkTheme = selectedIconTheme();
-        expect(opaqueDarkTheme.color, GlassColors.dark.accentLink);
+        final opaqueDarkTheme = iconThemeFor(CupertinoIcons.tray_fill);
+        expect(opaqueDarkTheme.color, CupertinoColors.white);
         expect(opaqueDarkTheme.shadows, isNull);
+        expect(tester.layers.whereType<BackdropFilterLayer>(), isEmpty);
+        final opaquePillBox = find.byWidgetPredicate(
+          (w) =>
+              (w is DecoratedBox &&
+                  w.decoration is BoxDecoration &&
+                  (w.decoration as BoxDecoration).color ==
+                      GlassColors.dark.accent) ||
+              (w is ColoredBox && w.color == GlassColors.dark.accent),
+        );
+        expect(opaquePillBox, findsOneWidget);
+
+        // Translucent custom accentColor must also fall back to a colored pill
+        // instead of white-on-white.
+        const translucentAccent = Color(0xB30091FF);
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            GlassSidebar<_NavDest>(
+              sections: _sampleSections(),
+              selectedValue: _NavDest.inbox,
+              onSelected: (_) {},
+            ),
+            rootBrightness: Brightness.dark,
+            theme: const GlassThemeData(
+              brightness: Brightness.dark,
+              accentColor: translucentAccent,
+            ),
+          ),
+        );
+        final translucentPillBox = find.byWidgetPredicate(
+          (w) =>
+              (w is DecoratedBox &&
+                  w.decoration is BoxDecoration &&
+                  (w.decoration as BoxDecoration).color == translucentAccent) ||
+              (w is ColoredBox && w.color == translucentAccent),
+        );
+        expect(translucentPillBox, findsOneWidget);
+        expect(
+          tester.layers.whereType<BackdropFilterLayer>().where(
+            (layer) =>
+                layer.runtimeType == BackdropFilterLayer &&
+                layer.backdropKey == null &&
+                layer.filter is ColorFilter,
+          ),
+          isEmpty,
+        );
       },
     );
   });

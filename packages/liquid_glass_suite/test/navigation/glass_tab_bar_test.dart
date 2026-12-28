@@ -1,6 +1,7 @@
 import 'dart:ui' show Tristate;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
@@ -190,8 +191,12 @@ void main() {
           expect(
             thumb.restingColor,
             brightness == Brightness.dark
-                ? const Color(0x30000000)
+                ? const Color(0xE6101010)
                 : const Color(0x14000000),
+          );
+          expect(
+            thumb.restingBlendMode,
+            brightness == Brightness.dark ? BlendMode.softLight : null,
           );
           expect(thumb.restingShadows, isEmpty);
 
@@ -1438,7 +1443,7 @@ void main() {
     );
 
     testWidgets(
-      'uses vibrant dark accentLink with legibility shadow only on dark glass',
+      'renders flat shadow-free native accents and primary search return pill',
       (tester) async {
         IconThemeData iconThemeFor(IconData icon) => tester
             .widget<IconTheme>(
@@ -1455,6 +1460,7 @@ void main() {
           required Brightness brightness,
           bool reduceTransparency = false,
           bool minimized = false,
+          bool isSearchActive = false,
         }) => tester.pumpWidget(
           wrapCupertinoApp(
             Center(
@@ -1465,6 +1471,10 @@ void main() {
                   selectedIndex: 0,
                   onSelected: (_) {},
                   minimized: minimized,
+                  isSearchActive: isSearchActive ? true : null,
+                  search: isSearchActive
+                      ? const GlassTabBarSearch(autofocus: false)
+                      : null,
                 ),
               ),
             ),
@@ -1480,27 +1490,66 @@ void main() {
         await tester.pumpAndSettle();
         final darkIcon = iconThemeFor(CupertinoIcons.house_fill);
         final darkLabel = tester.widget<Text>(find.text('Home')).style!;
-        expect(darkIcon.color, GlassColors.dark.accentLink);
-        expect(darkIcon.shadows, isNotEmpty);
-        expect(darkLabel.color, GlassColors.dark.accentLink);
-        expect(darkLabel.shadows, isNotEmpty);
-        final darkUnselectedIcon = iconThemeFor(CupertinoIcons.book);
-        final darkUnselectedLabel = tester
-            .widget<Text>(find.text('Library'))
-            .style!;
-        expect(darkUnselectedIcon.shadows, isNull);
-        expect(darkUnselectedLabel.shadows, isNull);
+        expect(darkIcon.shadows, isNull);
+        expect(darkLabel.shadows, isNull);
+        expect(
+          find.ancestor(
+            of: find.byIcon(CupertinoIcons.house_fill),
+            matching: find.byType(GlassVibrantTint),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.ancestor(
+            of: find.text('Home'),
+            matching: find.byType(GlassVibrantTint),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester.layers.whereType<BackdropFilterLayer>().where(
+            (layer) =>
+                layer.runtimeType == BackdropFilterLayer &&
+                layer.backdropKey == null &&
+                layer.filter is ColorFilter,
+          ),
+          hasLength(2),
+        );
 
         await pumpTabBar(brightness: Brightness.dark, minimized: true);
         await tester.pumpAndSettle();
         final darkMinIcon = iconThemeFor(CupertinoIcons.house_fill);
-        expect(darkMinIcon.color, GlassColors.dark.accentLink);
-        expect(darkMinIcon.shadows, isNotEmpty);
+        expect(darkMinIcon.shadows, isNull);
+        expect(
+          find.ancestor(
+            of: find.byIcon(CupertinoIcons.house_fill),
+            matching: find.byType(GlassVibrantTint),
+          ),
+          findsOneWidget,
+        );
+
+        await pumpTabBar(brightness: Brightness.dark, isSearchActive: true);
+        await tester.pumpAndSettle();
+        final darkSearchReturnIcon = iconThemeFor(CupertinoIcons.house_fill);
+        expect(darkSearchReturnIcon.color, GlassColors.dark.labelPrimary);
+        expect(darkSearchReturnIcon.shadows, isNull);
+        expect(
+          find.ancestor(
+            of: find.byIcon(CupertinoIcons.house_fill),
+            matching: find.byType(GlassVibrantTint),
+          ),
+          findsNothing,
+        );
+
+        await pumpTabBar(brightness: Brightness.light, isSearchActive: true);
+        await tester.pumpAndSettle();
+        final lightSearchReturnIcon = iconThemeFor(CupertinoIcons.house_fill);
+        expect(lightSearchReturnIcon.color, GlassColors.light.labelPrimary);
+        expect(lightSearchReturnIcon.shadows, isNull);
 
         await pumpTabBar(brightness: Brightness.light, minimized: true);
         await tester.pumpAndSettle();
         final lightMinIcon = iconThemeFor(CupertinoIcons.house_fill);
-        expect(lightMinIcon.color, GlassColors.light.accentLink);
         expect(lightMinIcon.shadows, isNull);
 
         await pumpTabBar(
@@ -1510,26 +1559,54 @@ void main() {
         );
         await tester.pumpAndSettle();
         final opaqueDarkMinIcon = iconThemeFor(CupertinoIcons.house_fill);
-        expect(opaqueDarkMinIcon.color, GlassColors.dark.accentLink);
+        expect(opaqueDarkMinIcon.color, GlassColors.dark.accent);
         expect(opaqueDarkMinIcon.shadows, isNull);
+        expect(tester.layers.whereType<BackdropFilterLayer>(), isEmpty);
 
         await pumpTabBar(brightness: Brightness.light);
         await tester.pumpAndSettle();
         final lightIcon = iconThemeFor(CupertinoIcons.house_fill);
         final lightLabel = tester.widget<Text>(find.text('Home')).style!;
-        expect(lightIcon.color, GlassColors.light.accentLink);
         expect(lightIcon.shadows, isNull);
-        expect(lightLabel.color, GlassColors.light.accentLink);
         expect(lightLabel.shadows, isNull);
 
         await pumpTabBar(brightness: Brightness.dark, reduceTransparency: true);
         await tester.pumpAndSettle();
         final opaqueDarkIcon = iconThemeFor(CupertinoIcons.house_fill);
         final opaqueDarkLabel = tester.widget<Text>(find.text('Home')).style!;
-        expect(opaqueDarkIcon.color, GlassColors.dark.accentLink);
+        final opaqueThumb = tester.widget<GlassLensThumb>(
+          find.byType(GlassLensThumb),
+        );
+        expect(opaqueDarkIcon.color, GlassColors.dark.accent);
         expect(opaqueDarkIcon.shadows, isNull);
-        expect(opaqueDarkLabel.color, GlassColors.dark.accentLink);
+        expect(opaqueDarkLabel.color, GlassColors.dark.accent);
         expect(opaqueDarkLabel.shadows, isNull);
+        expect(opaqueThumb.restingBlendMode, isNull);
+        expect(tester.layers.whereType<BackdropFilterLayer>(), isEmpty);
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  selectedColor: const Color(0x44FF0000),
+                  onSelected: (_) {},
+                ),
+              ),
+            ),
+            rootBrightness: Brightness.dark,
+            theme: const GlassThemeData(brightness: Brightness.dark),
+          ),
+        );
+        expect(
+          tester
+              .widget<GlassLensThumb>(find.byType(GlassLensThumb))
+              .restingBlendMode,
+          isNull,
+        );
       },
     );
   });
