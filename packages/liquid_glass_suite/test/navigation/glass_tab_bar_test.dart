@@ -1,6 +1,7 @@
 import 'dart:ui' show Tristate;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 
@@ -418,5 +419,775 @@ void main() {
         expect(calls, [selected]);
       },
     );
+
+    testWidgets(
+      'minimizes on scroll down, expands on scroll up or tap, and honors onScrollUp/override',
+      (tester) async {
+        final scroll = ScrollController();
+        addTearDown(scroll.dispose);
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            GlassScrollChromeScope(
+              child: Stack(
+                children: [
+                  ListView.builder(
+                    controller: scroll,
+                    itemCount: 40,
+                    itemBuilder: (_, i) =>
+                        SizedBox(height: 60, child: Text('Item $i')),
+                  ),
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 16,
+                    child: GlassTabBar(
+                      items: _items,
+                      selectedIndex: 0,
+                      onSelected: (_) {},
+                      minimizeBehavior:
+                          GlassTabBarMinimizeBehavior.onScrollDown,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Home'), findsOneWidget);
+        scroll.jumpTo(120);
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Expand tabs (Home)'), findsOneWidget);
+        expect(find.text('Library'), findsNothing);
+
+        // Tap minimized pill to restore full bar.
+        await tester.tap(find.bySemanticsLabel('Expand tabs (Home)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Library'), findsOneWidget);
+
+        // Scroll back up then down again to confirm automatic minimize resumes.
+        scroll.jumpTo(80);
+        await tester.pumpAndSettle();
+        expect(find.text('Library'), findsOneWidget);
+        scroll.jumpTo(160);
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Expand tabs (Home)'), findsOneWidget);
+
+        // Explicit minimized override and onScrollUp behavior.
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 1,
+                  onSelected: (_) {},
+                  minimized: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Expand tabs (Library)'), findsOneWidget);
+
+        final upScroll = ScrollController();
+        addTearDown(upScroll.dispose);
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            GlassScrollChromeScope(
+              child: Stack(
+                children: [
+                  ListView.builder(
+                    controller: upScroll,
+                    itemCount: 40,
+                    itemBuilder: (_, i) =>
+                        SizedBox(height: 60, child: Text('Up $i')),
+                  ),
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 16,
+                    child: GlassTabBar(
+                      items: _items,
+                      selectedIndex: 0,
+                      onSelected: (_) {},
+                      minimizeBehavior: GlassTabBarMinimizeBehavior.onScrollUp,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        upScroll.jumpTo(160);
+        await tester.pumpAndSettle();
+        expect(find.text('Library'), findsOneWidget);
+        upScroll.jumpTo(110);
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Expand tabs (Home)'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'morphs detached search pill via LiquidGlassBlendGroup, accepts input, and closes via cancel/Escape/pill',
+      (tester) async {
+        final activeEvents = <bool>[];
+        final queries = <String>[];
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  search: GlassTabBarSearch(
+                    placeholder: 'Find manga',
+                    onActiveChanged: activeEvents.add,
+                    onChanged: queries.add,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byType(LiquidGlassBlendGroup), findsOneWidget);
+        expect(find.byType(GlassSearchBar), findsNothing);
+
+        await tester.tap(find.bySemanticsLabel('Search'));
+        await tester.pumpAndSettle();
+        expect(activeEvents, [true]);
+        expect(find.byType(GlassSearchBar), findsOneWidget);
+        expect(find.bySemanticsLabel('Close search'), findsNWidgets(2));
+
+        await tester.enterText(find.byType(CupertinoTextField), 'Akira');
+        await tester.pump();
+        expect(queries.last, 'Akira');
+
+        // Close via Cancel icon button.
+        await tester.tap(find.bySemanticsLabel('Close search').last);
+        await tester.pumpAndSettle();
+        expect(activeEvents, [true, false]);
+        expect(find.byType(GlassSearchBar), findsNothing);
+
+        // Reopen and close via Escape key.
+        await tester.tap(find.bySemanticsLabel('Search'));
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(activeEvents, [true, false, true, false]);
+
+        // Reopen and close via leading return pill.
+        await tester.tap(find.bySemanticsLabel('Search'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel('Close search').first);
+        await tester.pumpAndSettle();
+        expect(activeEvents, [true, false, true, false, true, false]);
+
+        // Reduce Transparency omits LiquidGlass / LiquidGlassBlendGroup completely.
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  search: const GlassTabBarSearch(),
+                ),
+              ),
+            ),
+            theme: const GlassThemeData(
+              reduceTransparency: true,
+              reduceMotion: true,
+            ),
+          ),
+        );
+        expect(find.byType(LiquidGlass), findsNothing);
+        expect(find.byType(LiquidGlassBlendGroup), findsNothing);
+        await tester.tap(find.bySemanticsLabel('Search'));
+        await tester.pump();
+        expect(find.byType(GlassSearchBar), findsOneWidget);
+        expect(find.byType(LiquidGlass), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'mounts bottomAccessory inside shared BackdropGroup, preserves state, and avoids 320pt overflow',
+      (tester) async {
+        final accessoryKey = GlobalKey();
+        Future<void> pump({required bool minimized}) {
+          return tester.pumpWidget(
+            wrapCupertinoApp(
+              Center(
+                child: SizedBox(
+                  width: 320,
+                  child: GlassTabBar(
+                    items: _items,
+                    selectedIndex: 0,
+                    onSelected: (_) {},
+                    minimized: minimized,
+                    search: const GlassTabBarSearch(),
+                    bottomAccessory: _AccessoryStateProbe(key: accessoryKey),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        await pump(minimized: false);
+        await tester.pumpAndSettle();
+        expect(find.byType(BackdropGroup), findsOneWidget);
+        final initialState = tester.state(find.byKey(accessoryKey));
+        expect(tester.takeException(), isNull);
+
+        await pump(minimized: true);
+        await tester.pumpAndSettle();
+        expect(tester.state(find.byKey(accessoryKey)), same(initialState));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('mirrors minimized pill and search morph cleanly in RTL', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapCupertinoApp(
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  minimized: true,
+                  search: const GlassTabBarSearch(),
+                ),
+              ),
+            ),
+          ),
+          theme: const GlassThemeData(reduceMotion: true),
+        ),
+      );
+      await tester.pump();
+      final pillX = tester
+          .getCenter(find.bySemanticsLabel('Expand tabs (Home)'))
+          .dx;
+      final searchX = tester.getCenter(find.bySemanticsLabel('Search')).dx;
+      expect(pillX, greaterThan(searchX));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'handles trailingAction wider than 56pt in minimize mode without overflow',
+      (tester) async {
+        for (final trailing in [
+          GlassIconButton(
+            size: 62,
+            icon: const Icon(CupertinoIcons.add),
+            semanticLabel: 'Add',
+            onPressed: () {},
+          ),
+          GlassButton(label: 'New', width: 96, onTap: () {}),
+        ]) {
+          await tester.pumpWidget(
+            wrapCupertinoApp(
+              Center(
+                child: SizedBox(
+                  width: 360,
+                  child: GlassTabBar(
+                    items: _items,
+                    selectedIndex: 0,
+                    onSelected: (_) {},
+                    minimized: false,
+                    trailingAction: trailing,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final capsuleRight = tester
+              .getRect(find.byType(GlassContainer).first)
+              .right;
+          final trailingLeft = tester.getRect(find.byWidget(trailing)).left;
+          expect(trailingLeft - capsuleRight, closeTo(12.0, 0.5));
+        }
+      },
+    );
+
+    testWidgets(
+      're-minimizes when search clears or controlled search closes after tapping minimized pill',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  minimized: true,
+                  search: const GlassTabBarSearch(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel('Search'));
+        await tester.pumpAndSettle();
+        expect(find.byType(GlassSearchBar), findsOneWidget);
+
+        // Clearing search while minimized: true must re-minimize the bar.
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  minimized: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Expand tabs (Home)'), findsOneWidget);
+
+        // Controlled search open -> close clears _temporarilyExpanded under scroll chrome.
+        final scrollController = GlassScrollChromeController(
+          const GlassScrollChromeState(scrollOffset: 120, isMinimized: true),
+        );
+        addTearDown(scrollController.dispose);
+        Widget controlled(bool active) => wrapCupertinoApp(
+          GlassScrollChromeScope(
+            controller: scrollController,
+            child: Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  minimizeBehavior: GlassTabBarMinimizeBehavior.onScrollDown,
+                  isSearchActive: active,
+                  search: const GlassTabBarSearch(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpWidget(controlled(false));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel('Expand tabs (Home)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Library'), findsOneWidget);
+
+        await tester.pumpWidget(controlled(true));
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(controlled(false));
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Expand tabs (Home)'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'resets active drag on mid-drag minimize so subsequent selectedIndex updates animate',
+      (tester) async {
+        var selected = 0;
+        var minimized = false;
+        late StateSetter update;
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            StatefulBuilder(
+              builder: (context, setState) {
+                update = setState;
+                return Center(
+                  child: SizedBox(
+                    width: 360,
+                    child: GlassTabBar(
+                      items: _items,
+                      selectedIndex: selected,
+                      onSelected: (i) => setState(() => selected = i),
+                      minimized: minimized,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+
+        final initialLeft = tester.getRect(find.byType(GlassLensThumb)).left;
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byType(GlassTabBar)),
+        );
+        await gesture.moveBy(const Offset(24, 0));
+        await tester.pump();
+        await gesture.moveBy(const Offset(80, 0));
+        await tester.pump();
+
+        update(() => minimized = true);
+        await tester.pumpAndSettle();
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        update(() {
+          minimized = false;
+          selected = 2;
+        });
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(find.byType(GlassLensThumb)).left,
+          greaterThan(initialLeft + 150),
+        );
+      },
+    );
+
+    testWidgets(
+      'keeps blend group active at mid-morph 320pt, preserves accessory state across search, snaps on reduceMotion, and omits layers in reduceTransparency',
+      (tester) async {
+        final accessoryKey = GlobalKey();
+        var reduceMotion = false;
+        var active = false;
+        late StateSetter update;
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            StatefulBuilder(
+              builder: (context, setState) {
+                update = setState;
+                return GlassTheme(
+                  data: GlassThemeData(reduceMotion: reduceMotion),
+                  child: Center(
+                    child: SizedBox(
+                      width: 320,
+                      child: GlassTabBar(
+                        items: _items,
+                        selectedIndex: 0,
+                        onSelected: (_) {},
+                        isSearchActive: active,
+                        search: const GlassTabBarSearch(),
+                        bottomAccessory: _AccessoryStateProbe(
+                          key: accessoryKey,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+
+        final initialState = tester.state(find.byKey(accessoryKey));
+        update(() => active = true);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 130));
+        expect(tester.takeException(), isNull);
+        final blendGroup = tester.widget<LiquidGlassBlendGroup>(
+          find.byType(LiquidGlassBlendGroup),
+        );
+        expect(blendGroup.blend, greaterThan(0.0));
+
+        // Toggling reduceMotion on mid-search snaps _searchController cleanly.
+        update(() => reduceMotion = true);
+        await tester.pump();
+        expect(find.byType(GlassSearchBar), findsOneWidget);
+        expect(tester.state(find.byKey(accessoryKey)), same(initialState));
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 320,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  isSearchActive: true,
+                  search: const GlassTabBarSearch(),
+                ),
+              ),
+            ),
+            theme: const GlassThemeData(
+              reduceTransparency: true,
+              reduceMotion: true,
+            ),
+          ),
+        );
+        expect(find.byType(LiquidGlass), findsNothing);
+        expect(find.byType(LiquidGlassLayer), findsNothing);
+        expect(find.byType(BackdropFilter), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'ignores move/up before collapse midpoint when minimized mid-drag and syncs search null -> non-null when isSearchActive is true',
+      (tester) async {
+        final calls = <int>[];
+        final feedback = RecordingGlassFeedback();
+        var minimized = false;
+        late StateSetter update;
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            StatefulBuilder(
+              builder: (context, setState) {
+                update = setState;
+                return Center(
+                  child: SizedBox(
+                    width: 360,
+                    child: GlassTabBar(
+                      items: _items,
+                      selectedIndex: 0,
+                      onSelected: calls.add,
+                      minimized: minimized,
+                    ),
+                  ),
+                );
+              },
+            ),
+            theme: GlassThemeData(feedback: feedback),
+          ),
+        );
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byType(GlassTabBar)),
+        );
+        await gesture.moveBy(const Offset(24, 0));
+        await tester.pump();
+        update(() => minimized = true);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        feedback.clear();
+        // Move past midpoint and lift while capsule is still mounted (0 < minT < 0.5).
+        await gesture.moveBy(const Offset(140, 0));
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(calls, isEmpty);
+        expect(feedback.events, isEmpty);
+
+        // search: null -> GlassTabBarSearch() while isSearchActive: true must sync both controllers.
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  minimized: true,
+                  isSearchActive: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(GlassSearchBar), findsNothing);
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  minimized: true,
+                  isSearchActive: true,
+                  search: const GlassTabBarSearch(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(GlassSearchBar), findsOneWidget);
+        expect(find.bySemanticsLabel('Close search'), findsNWidgets(2));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'supports unbounded horizontal width when minimized with search under reduceTransparency true/false',
+      (tester) async {
+        for (final reduceTransparency in [false, true]) {
+          await tester.pumpWidget(
+            wrapCupertinoApp(
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  minimized: true,
+                  search: const GlassTabBarSearch(),
+                ),
+              ),
+              theme: GlassThemeData(
+                reduceTransparency: reduceTransparency,
+                reduceMotion: true,
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          expect(find.bySemanticsLabel('Expand tabs (Home)'), findsOneWidget);
+          expect(find.bySemanticsLabel('Search'), findsOneWidget);
+        }
+      },
+    );
+
+    testWidgets(
+      'does not commit cancelled drag on fast flick if second pointer touches down before lift',
+      (tester) async {
+        final calls = <int>[];
+        final feedback = RecordingGlassFeedback();
+        var minimized = false;
+        late StateSetter update;
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            StatefulBuilder(
+              builder: (context, setState) {
+                update = setState;
+                return Center(
+                  child: SizedBox(
+                    width: 360,
+                    child: GlassTabBar(
+                      items: _items,
+                      selectedIndex: 0,
+                      onSelected: calls.add,
+                      minimized: minimized,
+                    ),
+                  ),
+                );
+              },
+            ),
+            theme: GlassThemeData(feedback: feedback),
+          ),
+        );
+
+        final center = tester.getCenter(find.byType(GlassTabBar));
+        final p1 = await tester.startGesture(center);
+        await p1.moveBy(const Offset(24, 0));
+        await tester.pump();
+        update(() => minimized = true);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        feedback.clear();
+
+        // Second touch clears _dragCancelled via onPointerDown while _isDragging stays false.
+        final p2 = await tester.startGesture(center + const Offset(10, 0));
+        await tester.pump();
+        // Fast flick lift on p1 must still be ignored by _handlePanEnd.
+        await p1.moveBy(
+          const Offset(80, 0),
+          timeStamp: const Duration(milliseconds: 20),
+        );
+        await p1.up();
+        await tester.pump();
+        await p2.up();
+        await tester.pumpAndSettle();
+        expect(calls, isEmpty);
+        expect(feedback.events, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'ignores tap lift after minimize or search starts while capsule is still shrinking',
+      (tester) async {
+        for (final mode in ['minimize', 'search']) {
+          final calls = <int>[];
+          final feedback = RecordingGlassFeedback();
+          var minimized = false;
+          var searchActive = false;
+          late StateSetter update;
+          await tester.pumpWidget(
+            wrapCupertinoApp(
+              StatefulBuilder(
+                builder: (context, setState) {
+                  update = setState;
+                  return Center(
+                    child: SizedBox(
+                      width: 360,
+                      child: GlassTabBar(
+                        items: _items,
+                        selectedIndex: 0,
+                        onSelected: calls.add,
+                        minimized: mode == 'minimize' ? minimized : null,
+                        isSearchActive: mode == 'search' ? searchActive : null,
+                        search: mode == 'search'
+                            ? const GlassTabBarSearch()
+                            : null,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              theme: GlassThemeData(feedback: feedback),
+            ),
+          );
+
+          final rect = tester.getRect(find.byType(GlassTabBar));
+          final tab2 = Offset(
+            rect.right - (mode == 'search' ? 100 : 30),
+            rect.center.dy,
+          );
+          final down = await tester.startGesture(tab2);
+          // Trigger minimize/search before releasing (both < kPressTimeout and after onTapDown).
+          await tester.pump(const Duration(milliseconds: 120));
+          update(() {
+            if (mode == 'minimize') {
+              minimized = true;
+            } else {
+              searchActive = true;
+            }
+          });
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 16));
+          feedback.clear();
+          await down.up();
+          await tester.pumpAndSettle();
+          expect(calls, isEmpty);
+          expect(feedback.events, isEmpty);
+        }
+      },
+    );
   });
+}
+
+class _AccessoryStateProbe extends StatefulWidget {
+  const _AccessoryStateProbe({super.key});
+
+  @override
+  State<_AccessoryStateProbe> createState() => _AccessoryStateProbeState();
+}
+
+class _AccessoryStateProbeState extends State<_AccessoryStateProbe> {
+  @override
+  Widget build(BuildContext context) =>
+      const SizedBox(height: 44, child: Center(child: Text('Now Playing')));
 }

@@ -350,5 +350,58 @@ void main() {
         expect(iconCenter.dx, greaterThan(inputCenter.dx));
       },
     );
+
+    testWidgets(
+      'GlassSearchBar forwards grouped: true to container and cancel controls',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapApp(
+            const GlassLayer(
+              child: LiquidGlassBlendGroup(
+                child: SizedBox(
+                  width: 340,
+                  child: GlassSearchBar(
+                    grouped: true,
+                    cancelButtonAlwaysVisible: true,
+                    cancelAsIcon: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(
+          tester
+              .widgetList<GlassContainer>(find.byType(GlassContainer))
+              .every((c) => c.grouped),
+          isTrue,
+        );
+        expect(
+          tester.widget<GlassIconButton>(find.byType(GlassIconButton)).grouped,
+          isTrue,
+        );
+
+        await tester.pumpWidget(
+          wrapApp(
+            const GlassLayer(
+              child: LiquidGlassBlendGroup(
+                child: SizedBox(
+                  width: 340,
+                  child: GlassSearchBar(
+                    grouped: true,
+                    cancelButtonAlwaysVisible: true,
+                    cancelAsIcon: false,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(
+          tester.widget<GlassButton>(find.byType(GlassButton)).grouped,
+          isTrue,
+        );
+      },
+    );
   });
 }
