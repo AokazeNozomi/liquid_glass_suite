@@ -114,7 +114,6 @@ void main() {
                     prominent: true,
                     children: [
                       GlassIconButton(
-                        size: 36,
                         icon: const Icon(CupertinoIcons.checkmark),
                         semanticLabel: 'Done',
                         onPressed: () {},
@@ -148,6 +147,34 @@ void main() {
         expect(clusterContainers[0].tintColor, isNull);
         expect(clusterContainers[1].tintColor, customAccent);
         expect(clusterContainers[2].tintColor, const Color(0xFF34C759));
+        // Nested GlassIconButtons inherit plain style (no inner GlassContainer).
+        expect(
+          find.descendant(
+            of: find.byType(InheritedGlassSurfaceStyle),
+            matching: find.byType(GlassContainer),
+          ),
+          findsNothing,
+        );
+        // Single-item clusters stay circular (48x48) and prominent cluster
+        // forces white icon foreground even in Light mode.
+        final prominentContainer = find
+            .ancestor(
+              of: find.byIcon(CupertinoIcons.checkmark),
+              matching: find.byType(GlassContainer),
+            )
+            .first;
+        final prominentRect = tester.getRect(prominentContainer);
+        expect(prominentRect.width, closeTo(48.0, 0.5));
+        expect(prominentRect.height, closeTo(48.0, 0.5));
+        final checkIconTheme = tester.widget<IconTheme>(
+          find
+              .ancestor(
+                of: find.byIcon(CupertinoIcons.checkmark),
+                matching: find.byType(IconTheme),
+              )
+              .first,
+        );
+        expect(checkIconTheme.data.color, CupertinoColors.white);
       },
     );
 

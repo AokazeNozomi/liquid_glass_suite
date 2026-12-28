@@ -162,7 +162,10 @@ class _TabBarFixtureState extends State<_TabBarFixture> {
           minimized: widget.minimized,
           isSearchActive: widget.isSearchActive,
           search: widget.useSearch
-              ? const GlassTabBarSearch(placeholder: 'Search library')
+              ? GlassTabBarSearch(
+                  placeholder: 'Search library',
+                  autofocus: widget.isSearchActive != true,
+                )
               : null,
           trailingAction: widget.useSearch
               ? null
@@ -271,7 +274,6 @@ class _SidebarFixtureState extends State<_SidebarFixture> {
               GlassSidebarItem<String>(
                 value: 'recents',
                 icon: Icon(CupertinoIcons.clock),
-                activeIcon: Icon(CupertinoIcons.clock_fill),
                 label: 'Recents',
                 badgeCount: 12,
               ),
@@ -338,7 +340,6 @@ class _SplitViewFixtureState extends State<_SplitViewFixture> {
                 GlassSidebarItem<String>(
                   value: 'recents',
                   icon: Icon(CupertinoIcons.clock),
-                  activeIcon: Icon(CupertinoIcons.clock_fill),
                   label: 'Recents',
                 ),
                 GlassSidebarItem<String>(

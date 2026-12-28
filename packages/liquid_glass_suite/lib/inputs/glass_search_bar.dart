@@ -23,6 +23,7 @@ class GlassSearchBar extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.onCancel,
+    this.tintColor,
     this.surfaceStyle,
     this.useOwnLayer = false,
     this.grouped = false,
@@ -39,6 +40,10 @@ class GlassSearchBar extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final VoidCallback? onCancel;
+
+  /// Optional glass tint override applied to the capsule and cancel button.
+  final Color? tintColor;
+
   final GlassSurfaceStyle? surfaceStyle;
   final bool useOwnLayer;
 
@@ -166,6 +171,7 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
       height: widget.height,
       shape: LiquidRoundedSuperellipse(borderRadius: widget.height / 2),
       role: GlassSurfaceRole.chrome,
+      tintColor: widget.tintColor,
       surfaceStyle: widget.surfaceStyle,
       useOwnLayer: widget.useOwnLayer,
       grouped: widget.grouped,
@@ -211,6 +217,7 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
                     size: widget.height,
                     semanticLabel: 'Close search',
                     icon: Icon(CupertinoIcons.xmark, size: 18, color: fg),
+                    tintColor: widget.tintColor,
                     surfaceStyle: widget.surfaceStyle,
                     useOwnLayer: widget.useOwnLayer,
                     grouped: widget.grouped,
@@ -222,6 +229,7 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
                     shape: LiquidRoundedSuperellipse(
                       borderRadius: widget.height / 2,
                     ),
+                    tintColor: widget.tintColor,
                     surfaceStyle: widget.surfaceStyle,
                     useOwnLayer: widget.useOwnLayer,
                     grouped: widget.grouped,

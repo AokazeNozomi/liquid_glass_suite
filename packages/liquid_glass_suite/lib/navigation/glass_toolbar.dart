@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
+import '../controls/glass_button.dart';
 import '../surfaces/glass_container.dart';
 import '../theme/glass_presets.dart';
 import '../theme/glass_theme.dart';
@@ -26,7 +27,7 @@ class GlassToolbarCluster {
     this.tintColor,
     this.prominent = false,
     this.padding,
-    this.itemSpacing = 4,
+    this.itemSpacing = 2,
     this.semanticLabel,
   });
 
@@ -40,7 +41,8 @@ class GlassToolbarCluster {
   /// `null`.
   final bool prominent;
 
-  /// Inner padding override. Defaults to `EdgeInsets.symmetric(horizontal: 6)`.
+  /// Inner padding override. Defaults to `EdgeInsets.zero` for single-item
+  /// circular clusters and `EdgeInsets.symmetric(horizontal: 4)` otherwise.
   final EdgeInsetsGeometry? padding;
 
   /// Horizontal spacing between adjacent [children].
@@ -106,19 +108,42 @@ class GlassToolbar extends StatelessWidget {
       rowChildren.add(cluster.children[i]);
     }
 
+    final isSingleItem = cluster.children.length == 1;
+    Widget inner = InheritedGlassButtonStyle(
+      style: GlassButtonStyle.plain,
+      foregroundColor: cluster.prominent ? CupertinoColors.white : null,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: rowChildren,
+      ),
+    );
+    if (cluster.prominent) {
+      inner = DefaultTextStyle.merge(
+        style: const TextStyle(color: CupertinoColors.white),
+        child: IconTheme.merge(
+          data: const IconThemeData(color: CupertinoColors.white),
+          child: inner,
+        ),
+      );
+    }
+
     Widget capsule = GlassContainer(
       role: GlassSurfaceRole.chrome,
       height: height,
+      constraints: BoxConstraints(minWidth: height),
+      alignment: Alignment.center,
       shape: LiquidRoundedSuperellipse(borderRadius: height / 2),
       tintColor: cluster.tintColor ?? (cluster.prominent ? accentColor : null),
-      padding: cluster.padding ?? const EdgeInsets.symmetric(horizontal: 6),
+      prominentSheen: cluster.prominent,
+      padding:
+          cluster.padding ??
+          (isSingleItem
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 4)),
       child: InheritedGlassSurfaceStyle(
         surfaceStyle: GlassSurfaceStyle.solid,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: rowChildren,
-        ),
+        child: inner,
       ),
     );
 

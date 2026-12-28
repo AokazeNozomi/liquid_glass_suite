@@ -281,9 +281,17 @@ void main() {
 
         expect(find.byType(BackdropGroup), findsOneWidget);
         expect(styles, [GlassSurfaceStyle.solid, GlassSurfaceStyle.solid]);
-        // Only the grouped trailing container uses liquid glass inside trailing;
-        // nested GlassIconButtons inherit solid surface style.
+        // Only the grouped trailing container uses GlassContainer inside
+        // trailing; nested GlassIconButtons inherit GlassButtonStyle.plain.
         expect(find.byType(InheritedGlassSurfaceStyle), findsOneWidget);
+        expect(find.byType(InheritedGlassButtonStyle), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(InheritedGlassSurfaceStyle),
+            matching: find.byType(GlassContainer),
+          ),
+          findsNothing,
+        );
       },
     );
 

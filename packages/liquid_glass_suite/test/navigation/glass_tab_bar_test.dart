@@ -475,7 +475,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.bySemanticsLabel('Expand tabs (Home)'), findsOneWidget);
 
-        // Explicit minimized override and onScrollUp behavior.
+        // Explicit minimized override and onScrollUp behavior (check circular 56x56).
         await tester.pumpWidget(
           wrapCupertinoApp(
             Center(
@@ -493,6 +493,41 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.bySemanticsLabel('Expand tabs (Library)'), findsOneWidget);
+        final minNoSearchRect = tester.getRect(
+          find.ancestor(
+            of: find.bySemanticsLabel('Expand tabs (Library)'),
+            matching: find.byType(GlassContainer),
+          ),
+        );
+        expect(minNoSearchRect.width, closeTo(56.0, 0.5));
+        expect(minNoSearchRect.height, closeTo(56.0, 0.5));
+
+        // Explicit minimized override WITH search keeps leading pill circular 56x56.
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 1,
+                  onSelected: (_) {},
+                  minimized: true,
+                  search: const GlassTabBarSearch(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final minWithSearchRect = tester.getRect(
+          find.ancestor(
+            of: find.bySemanticsLabel('Expand tabs (Library)'),
+            matching: find.byType(GlassContainer),
+          ),
+        );
+        expect(minWithSearchRect.width, closeTo(56.0, 0.5));
+        expect(minWithSearchRect.height, closeTo(56.0, 0.5));
 
         final upScroll = ScrollController();
         addTearDown(upScroll.dispose);
@@ -567,6 +602,17 @@ void main() {
         expect(activeEvents, [true]);
         expect(find.byType(GlassSearchBar), findsOneWidget);
         expect(find.bySemanticsLabel('Close search'), findsNWidgets(2));
+        // No GlassContainer should be nested inside another GlassContainer.
+        for (final container in find.byType(GlassContainer).evaluate()) {
+          expect(
+            find.descendant(
+              of: find.byWidget(container.widget),
+              matching: find.byType(GlassContainer),
+              skipOffstage: false,
+            ),
+            findsNothing,
+          );
+        }
 
         await tester.enterText(find.byType(CupertinoTextField), 'Akira');
         await tester.pump();
@@ -1174,6 +1220,220 @@ void main() {
           expect(calls, isEmpty);
           expect(feedback.events, isEmpty);
         }
+      },
+    );
+
+    testWidgets(
+      'respects GlassTabBarSearch.autofocus when search is expanded',
+      (tester) async {
+        final focusNode = FocusNode();
+        addTearDown(focusNode.dispose);
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  key: const ValueKey('autofocus-false'),
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  isSearchActive: true,
+                  search: GlassTabBarSearch(
+                    focusNode: focusNode,
+                    autofocus: false,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final searchBar = tester.widget<GlassSearchBar>(
+          find.byType(GlassSearchBar),
+        );
+        expect(searchBar.autofocus, isFalse);
+        expect(focusNode.hasFocus, isFalse);
+
+        final defaultFocusNode = FocusNode();
+        addTearDown(defaultFocusNode.dispose);
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  key: const ValueKey('autofocus-true'),
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  isSearchActive: true,
+                  search: GlassTabBarSearch(focusNode: defaultFocusNode),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final defaultSearchBar = tester.widget<GlassSearchBar>(
+          find.byType(GlassSearchBar),
+        );
+        expect(defaultSearchBar.autofocus, isTrue);
+        expect(defaultFocusNode.hasFocus, isTrue);
+      },
+    );
+
+    testWidgets(
+      'preserves GlassSearchBar state and input text across searchT == 0.99 transition boundary',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  search: const GlassTabBarSearch(placeholder: 'Find'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.bySemanticsLabel('Search'));
+        // Mid-open: searchT > 0.01 and < 0.99 (wrapped in ClipRect/OverflowBox).
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        final searchBarFinder = find.byType(GlassSearchBar);
+        expect(searchBarFinder, findsOneWidget);
+        final openState = tester.state(searchBarFinder);
+        await tester.enterText(find.byType(CupertinoTextField), 'Gantz');
+        await tester.pump();
+
+        // Settle past searchT == 0.99 (ClipRect/OverflowBox removed).
+        await tester.pumpAndSettle();
+        expect(tester.state(searchBarFinder), same(openState));
+        expect(
+          tester
+              .widget<CupertinoTextField>(find.byType(CupertinoTextField))
+              .controller!
+              .text,
+          'Gantz',
+        );
+
+        // Close via leading return pill (does not call _handleCancel) and
+        // confirm state and text survive dropping back below searchT == 0.99.
+        await tester.tap(find.bySemanticsLabel('Close search').first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.state(searchBarFinder), same(openState));
+        expect(
+          tester
+              .widget<CupertinoTextField>(find.byType(CupertinoTextField))
+              .controller!
+              .text,
+          'Gantz',
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(GlassSearchBar), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'forwards tintColor to expanded GlassSearchBar and cancel pill',
+      (tester) async {
+        const customTint = Color(0xFF5856D6);
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  onSelected: (_) {},
+                  tintColor: customTint,
+                  isSearchActive: true,
+                  search: const GlassTabBarSearch(autofocus: false),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final searchBar = tester.widget<GlassSearchBar>(
+          find.byType(GlassSearchBar),
+        );
+        expect(searchBar.tintColor, customTint);
+        final searchContainers = tester.widgetList<GlassContainer>(
+          find.descendant(
+            of: find.byType(GlassSearchBar),
+            matching: find.byType(GlassContainer),
+          ),
+        );
+        expect(searchContainers, hasLength(2));
+        for (final container in searchContainers) {
+          expect(container.tintColor, customTint);
+        }
+      },
+    );
+
+    testWidgets(
+      'keeps full capsule height while minT <= 0.5 during scroll minimize without search',
+      (tester) async {
+        var minimized = false;
+        late StateSetter update;
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            StatefulBuilder(
+              builder: (context, setState) {
+                update = setState;
+                return Center(
+                  child: SizedBox(
+                    width: 360,
+                    child: GlassTabBar(
+                      height: 72,
+                      padding: EdgeInsets.zero,
+                      items: _items,
+                      selectedIndex: 0,
+                      onSelected: (_) {},
+                      minimized: minimized,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        update(() => minimized = true);
+        // Sample mid-transition while showCompactLeading is still false (0 < minT <= 0.5).
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 30));
+        expect(find.bySemanticsLabel('Expand tabs (Home)'), findsNothing);
+        final midCapsuleRect = tester.getRect(
+          find.byType(GlassContainer).first,
+        );
+        expect(midCapsuleRect.height, closeTo(72.0, 0.1));
+        expect(midCapsuleRect.width, lessThan(360.0));
+
+        // Once settled at minT == 1.0, the minimized pill is a 56x56 circle.
+        await tester.pumpAndSettle();
+        final minPillRect = tester.getRect(
+          find.ancestor(
+            of: find.bySemanticsLabel('Expand tabs (Home)'),
+            matching: find.byType(GlassContainer),
+          ),
+        );
+        expect(minPillRect.width, closeTo(56.0, 0.5));
+        expect(minPillRect.height, closeTo(56.0, 0.5));
       },
     );
   });

@@ -191,8 +191,8 @@ class _GlassNavigationBarState extends State<GlassNavigationBar> {
 
     final children = <Widget>[];
     for (var i = 0; i < widget.trailing.length; i++) {
-      if (i > 0) {
-        children.add(SizedBox(width: widget.groupTrailing ? 4 : 8));
+      if (i > 0 && !widget.groupTrailing) {
+        children.add(const SizedBox(width: 8));
       }
       children.add(widget.trailing[i]);
     }
@@ -209,10 +209,13 @@ class _GlassNavigationBarState extends State<GlassNavigationBar> {
       height: widget.barHeight,
       shape: LiquidRoundedSuperellipse(borderRadius: widget.barHeight / 2),
       role: GlassSurfaceRole.chrome,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: InheritedGlassSurfaceStyle(
         surfaceStyle: GlassSurfaceStyle.solid,
-        child: row,
+        child: InheritedGlassButtonStyle(
+          style: GlassButtonStyle.plain,
+          child: row,
+        ),
       ),
     );
   }

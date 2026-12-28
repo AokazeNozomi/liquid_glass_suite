@@ -36,6 +36,7 @@ class GlassTabBarSearch {
     this.placeholder = 'Search',
     this.controller,
     this.focusNode,
+    this.autofocus = true,
     this.onChanged,
     this.onSubmitted,
     this.onActiveChanged,
@@ -50,6 +51,12 @@ class GlassTabBarSearch {
 
   /// Optional external focus node.
   final FocusNode? focusNode;
+
+  /// Whether the expanded search field requests keyboard focus automatically.
+  ///
+  /// Defaults to `true` so interactive tap-to-search flows focus the field
+  /// immediately.
+  final bool autofocus;
 
   /// Called as the user edits the search query.
   final ValueChanged<String>? onChanged;
@@ -214,6 +221,9 @@ class _GlassTabBarState extends State<GlassTabBar>
   double _velocityX = 0.0;
   double? _pendingFlingVelocity;
   final Set<int> _trackedPointers = <int>{};
+  final GlobalKey _searchBarKey = GlobalKey(
+    debugLabel: 'GlassTabBar.searchBar',
+  );
   bool _dragCancelled = false;
 
   bool get _searchActive =>
@@ -813,51 +823,44 @@ class _GlassTabBarState extends State<GlassTabBar>
     required bool grouped,
   }) {
     final showInput = searchT > 0.01 || _searchActive;
-    final availableInner = math.max(0.0, expandedWidth - 12);
-    final barWidth = math.max(
-      math.min(140.0, availableInner),
-      math.max(0.0, width - 12),
-    );
-    final inner = showInput
-        ? ClipRect(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: OverflowBox(
-                alignment: AlignmentDirectional.centerEnd,
-                minWidth: barWidth,
-                maxWidth: math.max(barWidth, availableInner),
-                child: SizedBox(
-                  width: barWidth,
-                  child: GlassSearchBar(
-                    controller: search.controller,
-                    focusNode: search.focusNode,
-                    placeholder: search.placeholder,
-                    autofocus: _searchActive,
-                    cancelAsIcon: true,
-                    cancelButtonAlwaysVisible: true,
-                    height: (compactSize - 10).clamp(32.0, compactSize),
-                    surfaceStyle: GlassSurfaceStyle.solid,
-                    onChanged: search.onChanged,
-                    onSubmitted: search.onSubmitted,
-                    onCancel: _deactivateSearch,
-                  ),
-                ),
-              ),
-            ),
-          )
-        : Semantics(
-            button: true,
-            label: search.semanticLabel,
-            onTap: _activateSearch,
-            excludeSemantics: true,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _activateSearch,
-              child: Center(
-                child: Icon(CupertinoIcons.search, size: 22, color: fg),
-              ),
-            ),
-          );
+    if (showInput) {
+      final searchBar = GlassSearchBar(
+        key: _searchBarKey,
+        controller: search.controller,
+        focusNode: search.focusNode,
+        placeholder: search.placeholder,
+        autofocus: search.autofocus && _searchActive,
+        cancelAsIcon: true,
+        cancelButtonAlwaysVisible: true,
+        height: compactSize,
+        tintColor: widget.tintColor,
+        surfaceStyle: widget.surfaceStyle,
+        useOwnLayer: grouped ? false : widget.useOwnLayer,
+        grouped: grouped,
+        onChanged: search.onChanged,
+        onSubmitted: search.onSubmitted,
+        onCancel: _deactivateSearch,
+      );
+      if (searchT >= 0.99) {
+        return SizedBox(width: width, height: compactSize, child: searchBar);
+      }
+      final barWidth = math.max(
+        math.min(compactSize + 104.0, expandedWidth),
+        width,
+      );
+      return SizedBox(
+        width: width,
+        height: compactSize,
+        child: ClipRect(
+          child: OverflowBox(
+            alignment: AlignmentDirectional.centerEnd,
+            minWidth: barWidth,
+            maxWidth: math.max(barWidth, expandedWidth),
+            child: SizedBox(width: barWidth, child: searchBar),
+          ),
+        ),
+      );
+    }
 
     return GlassContainer(
       width: width,
@@ -870,7 +873,19 @@ class _GlassTabBarState extends State<GlassTabBar>
       surfaceStyle: widget.surfaceStyle,
       child: InheritedGlassSurfaceStyle(
         surfaceStyle: GlassSurfaceStyle.solid,
-        child: inner,
+        child: Semantics(
+          button: true,
+          label: search.semanticLabel,
+          onTap: _activateSearch,
+          excludeSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _activateSearch,
+            child: Center(
+              child: Icon(CupertinoIcons.search, size: 22, color: fg),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -981,7 +996,7 @@ class _GlassTabBarState extends State<GlassTabBar>
               final tabHeight = ui.lerpDouble(
                 widget.height,
                 compactSize,
-                searchT,
+                collapseFactor,
               )!;
               final activeItem =
                   widget.items[_clampedIndex(widget.selectedIndex)];
@@ -1034,17 +1049,22 @@ class _GlassTabBarState extends State<GlassTabBar>
                   searchWidget,
                 ],
               );
-              return SizedBox(width: totalRowWidth, child: row);
+              return SizedBox(
+                width: totalRowWidth,
+                height: widget.height,
+                child: row,
+              );
             }
 
             final showCompactLeading = minT > 0.5;
+            final tabHeight = ui.lerpDouble(widget.height, compactSize, minT)!;
             final activeItem =
                 widget.items[_clampedIndex(widget.selectedIndex)];
             final leadingWidget = showCompactLeading
                 ? _buildCompactTabPill(
                     width: null,
-                    height: widget.height,
-                    radius: radius,
+                    height: tabHeight,
+                    radius: math.min(radius, tabHeight / 2),
                     activeColor: activeColor,
                     semanticLabel: 'Expand tabs (${activeItem.label})',
                     onTap: _expandFromMinimizedPill,
@@ -1069,6 +1089,7 @@ class _GlassTabBarState extends State<GlassTabBar>
                 delegate: _TabBarMinimizeLayoutDelegate(
                   minT: minT,
                   compactSize: compactSize,
+                  leadingHeight: showCompactLeading ? tabHeight : widget.height,
                   gap: gap,
                   isRtl: isRtl,
                   hasTrailing: trailingAction != null,
@@ -1120,6 +1141,7 @@ class _TabBarMinimizeLayoutDelegate extends MultiChildLayoutDelegate {
   _TabBarMinimizeLayoutDelegate({
     required this.minT,
     required this.compactSize,
+    required this.leadingHeight,
     required this.gap,
     required this.isRtl,
     required this.hasTrailing,
@@ -1127,6 +1149,7 @@ class _TabBarMinimizeLayoutDelegate extends MultiChildLayoutDelegate {
 
   final double minT;
   final double compactSize;
+  final double leadingHeight;
   final double gap;
   final bool isRtl;
   final bool hasTrailing;
@@ -1150,12 +1173,14 @@ class _TabBarMinimizeLayoutDelegate extends MultiChildLayoutDelegate {
       final availableForLeading = math.max(0.0, size.width - reserved);
       final compactW = math.min(compactSize, availableForLeading);
       final leadingW = ui.lerpDouble(availableForLeading, compactW, minT)!;
+      final clampedH = math.min(leadingHeight, size.height);
       final leadingSize = layoutChild(
         _TabBarSlot.leading,
-        BoxConstraints.tightFor(width: leadingW, height: size.height),
+        BoxConstraints.tightFor(width: leadingW, height: clampedH),
       );
       final leadingDx = isRtl ? (size.width - leadingSize.width) : 0.0;
-      positionChild(_TabBarSlot.leading, Offset(leadingDx, 0.0));
+      final leadingDy = (size.height - leadingSize.height) / 2;
+      positionChild(_TabBarSlot.leading, Offset(leadingDx, leadingDy));
     }
   }
 
@@ -1163,6 +1188,7 @@ class _TabBarMinimizeLayoutDelegate extends MultiChildLayoutDelegate {
   bool shouldRelayout(_TabBarMinimizeLayoutDelegate oldDelegate) =>
       oldDelegate.minT != minT ||
       oldDelegate.compactSize != compactSize ||
+      oldDelegate.leadingHeight != leadingHeight ||
       oldDelegate.gap != gap ||
       oldDelegate.isRtl != isRtl ||
       oldDelegate.hasTrailing != hasTrailing;
