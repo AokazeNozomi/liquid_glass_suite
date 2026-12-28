@@ -567,15 +567,19 @@ void main() {
         expect(darkLabel.color, CupertinoColors.white);
         expect(darkTrailingTheme.color, CupertinoColors.white);
         expect(darkTrailingTheme.shadows, isNull);
-        // Selected enabled row pill + unselected enabled Starred leading icon.
-        expect(find.byType(GlassVibrantTint), findsNWidgets(2));
+        // Only the selected enabled row pill uses GlassVibrantTint.fill;
+        // unselected enabled leading icons match Apple's non-vibrant accent.
+        expect(find.byType(GlassVibrantTint), findsOneWidget);
         expect(
           find.ancestor(
             of: find.byIcon(CupertinoIcons.star),
             matching: find.byType(GlassVibrantTint),
           ),
-          findsOneWidget,
+          findsNothing,
         );
+        final darkUnselectedTheme = iconThemeFor(CupertinoIcons.star);
+        expect(darkUnselectedTheme.color, GlassColors.dark.accent);
+        expect(darkUnselectedTheme.shadows, isNull);
 
         await tester.pumpWidget(
           wrapCupertinoApp(
@@ -635,6 +639,16 @@ void main() {
         expect(lightTheme.color, CupertinoColors.white);
         expect(lightTheme.shadows, isNull);
         expect(lightLabel.color, CupertinoColors.white);
+        expect(
+          find.ancestor(
+            of: find.byIcon(CupertinoIcons.star),
+            matching: find.byType(GlassVibrantTint),
+          ),
+          findsNothing,
+        );
+        final lightUnselectedTheme = iconThemeFor(CupertinoIcons.star);
+        expect(lightUnselectedTheme.color, GlassColors.light.accent);
+        expect(lightUnselectedTheme.shadows, isNull);
 
         await tester.pumpWidget(
           wrapCupertinoApp(

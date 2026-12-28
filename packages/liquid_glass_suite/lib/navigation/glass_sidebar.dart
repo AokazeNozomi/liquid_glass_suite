@@ -587,13 +587,10 @@ class _SidebarItemRowState<T> extends State<_SidebarItemRow<T>> {
         ? CupertinoColors.white
         : CupertinoColors.white.withValues(alpha: 0.65);
 
-    final rawLeadingIcon = IconTheme.merge(
+    final leadingIcon = IconTheme.merge(
       data: IconThemeData(size: 19, color: leadingColor),
       child: isSelected ? (item.activeIcon ?? item.icon) : item.icon,
     );
-    final leadingIcon = (enabled && !isActiveSelected)
-        ? GlassVibrantTint(color: colors.accent, child: rawLeadingIcon)
-        : rawLeadingIcon;
 
     final leadingAndLabel = ExcludeSemantics(
       child: Row(
