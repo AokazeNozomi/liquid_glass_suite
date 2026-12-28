@@ -189,9 +189,7 @@ class GlassContainer extends StatelessWidget {
         resolvedShadows: shadows,
         content: content,
       );
-      if (clampedVisibility < 0.999) {
-        surface = Opacity(opacity: clampedVisibility, child: surface);
-      }
+      surface = Opacity(opacity: clampedVisibility, child: surface);
     } else if (reduceTransparency) {
       surface = _buildDecoratedSurface(
         fillColor: spec.opaqueFillColor,
@@ -200,9 +198,7 @@ class GlassContainer extends StatelessWidget {
         resolvedShadows: shadows ?? spec.shadows,
         content: content,
       );
-      if (clampedVisibility < 0.999) {
-        surface = Opacity(opacity: clampedVisibility, child: surface);
-      }
+      surface = Opacity(opacity: clampedVisibility, child: surface);
     } else {
       final resolvedSettings = settings ?? spec.settings;
       final resolvedAppearance = appearance ?? spec.appearance;
@@ -241,12 +237,10 @@ class GlassContainer extends StatelessWidget {
           child: content,
         );
       }
-      if (clampedVisibility < 0.999) {
-        surface = LiquidGlassVisibility(
-          visibility: clampedVisibility,
-          child: surface,
-        );
-      }
+      surface = LiquidGlassVisibility(
+        visibility: clampedVisibility,
+        child: surface,
+      );
     }
 
     if (width != null || height != null || constraints != null) {

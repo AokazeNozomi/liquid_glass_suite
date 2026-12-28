@@ -379,7 +379,11 @@ class _GlassModalSheetRoute<T> extends PopupRoute<T> {
               horizontalMargin: horizontalMargin,
               bottomMargin: bottomMargin,
               onRequestDismiss: () => Navigator.of(context).maybePop(),
-              child: Builder(builder: builder),
+              child: MediaQuery.removeViewInsets(
+                context: context,
+                removeBottom: true,
+                child: Builder(builder: builder),
+              ),
             ),
           ),
         ),

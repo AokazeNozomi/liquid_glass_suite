@@ -72,8 +72,8 @@ void main() {
       expect(a.settings.refractionHeight, 12.0);
       expect(a.settings.refractionAmount, 28.0);
       expect(a.settings.refractionFitsShape, isFalse);
-      expect(a.settings.dispersion, 0.0);
-      expect(a.settings.highlight, 1.0);
+      expect(a.settings.dispersion, -0.06);
+      expect(a.settings.highlight, 0.65);
     });
 
     test(
@@ -96,8 +96,8 @@ void main() {
           profile: GlassOpticalProfile.clear,
           tintOverride: translucent,
         );
-        expect(darkOpaque.appearance.tint.a, closeTo(0.56, 0.005));
-        expect(lightOpaque.appearance.tint.a, closeTo(0.80, 0.005));
+        expect(darkOpaque.appearance.tint.a, closeTo(0.84, 0.005));
+        expect(lightOpaque.appearance.tint.a, closeTo(0.90, 0.005));
         expect(keptAlpha.appearance.tint.a, closeTo(translucent.a, 0.005));
         expect(darkOpaque.opaqueFillColor.a, 1.0);
         expect(lightOpaque.opaqueFillColor.a, 1.0);

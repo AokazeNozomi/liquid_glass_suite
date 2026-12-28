@@ -11,6 +11,7 @@ Future<void> main(List<String> args) async {
   var device = 'macos';
   String? filter;
   String? themes;
+  var benchmark = false;
   var openReport = false;
 
   for (var i = 1; i < args.length; i++) {
@@ -23,6 +24,8 @@ Future<void> main(List<String> args) async {
       filter = arg.substring('--filter='.length);
     } else if (arg.startsWith('--themes=')) {
       themes = arg.substring('--themes='.length);
+    } else if (arg == '--benchmark') {
+      benchmark = true;
     } else if (arg == '--open') {
       openReport = true;
     } else {
@@ -45,6 +48,7 @@ Future<void> main(List<String> args) async {
         device: device,
         filter: filter,
         themes: themes,
+        benchmark: benchmark,
       );
     case 'capture':
       await _runCapture(
@@ -53,6 +57,7 @@ Future<void> main(List<String> args) async {
         device: device,
         filter: filter,
         themes: themes,
+        benchmark: benchmark,
       );
     case 'diff':
       await _buildReport(
@@ -68,6 +73,7 @@ Future<void> main(List<String> args) async {
         device: device,
         filter: filter,
         themes: themes,
+        benchmark: benchmark,
       );
       await _buildReport(
         baselineDir: baselineDir,
@@ -87,10 +93,10 @@ void _printUsage() {
 Local native GPU visual review CLI for liquid_glass_suite.
 
 Usage:
-  dart run tools/visual_review.dart baseline [-d <device>] [--filter=<substr>] [--themes=Light,Dark]
-  dart run tools/visual_review.dart capture  [-d <device>] [--filter=<substr>] [--themes=Light,Dark]
+  dart run tools/visual_review.dart baseline [-d <device>] [--filter=<substr>] [--themes=Light,Dark] [--benchmark]
+  dart run tools/visual_review.dart capture  [-d <device>] [--filter=<substr>] [--themes=Light,Dark] [--benchmark]
   dart run tools/visual_review.dart diff     [--open]
-  dart run tools/visual_review.dart run      [-d <device>] [--filter=<substr>] [--themes=Light,Dark] [--open]
+  dart run tools/visual_review.dart run      [-d <device>] [--filter=<substr>] [--themes=Light,Dark] [--benchmark] [--open]
 ''');
 }
 
@@ -100,6 +106,7 @@ Future<void> _runCapture({
   required String device,
   String? filter,
   String? themes,
+  bool benchmark = false,
 }) async {
   if (!outDir.existsSync()) {
     outDir.createSync(recursive: true);
@@ -113,6 +120,7 @@ Future<void> _runCapture({
     device,
     if (filter != null && filter.isNotEmpty) '--dart-define=FILTER=$filter',
     if (themes != null && themes.isNotEmpty) '--dart-define=THEMES=$themes',
+    if (benchmark) '--dart-define=BENCHMARK=true',
   ];
 
   stdout.writeln('Running: flutter ${driveArgs.join(' ')}');

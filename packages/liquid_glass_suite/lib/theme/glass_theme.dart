@@ -94,8 +94,8 @@ class GlassThemeData {
   final bool? reduceMotion;
 
   /// Accent tint reserved selectively for primary CTAs and active states.
-  /// When `null`, resolves to [GlassColors.light.accent] (`#007AFF`) in Light
-  /// mode and [GlassColors.dark.accent] (`#0A84FF`) in Dark mode.
+  /// When `null`, resolves to [GlassColors.light.accent] (`#0088FF`) in Light
+  /// mode and [GlassColors.dark.accent] (`#0091FF`) in Dark mode.
   final Color? accentColor;
 
   /// Semantic tactile feedback adapter used by interactive controls and menus.
@@ -248,9 +248,11 @@ class GlassTheme extends InheritedWidget {
     );
     final cupertinoTheme = CupertinoTheme.of(context)
         .copyWith(brightness: brightness);
+    final textDirection = Directionality.maybeOf(context);
     return GlassCapturedTheme(
       glassTheme: glassTheme,
       cupertinoTheme: cupertinoTheme,
+      textDirection: textDirection,
     );
   }
 
@@ -265,6 +267,7 @@ class GlassCapturedTheme {
   const GlassCapturedTheme({
     required this.glassTheme,
     required this.cupertinoTheme,
+    this.textDirection,
   });
 
   /// Fully resolved glass theme with concrete brightness and accessibility flags.
@@ -273,14 +276,24 @@ class GlassCapturedTheme {
   /// Fully resolved Cupertino theme matching [glassTheme]'s brightness.
   final CupertinoThemeData cupertinoTheme;
 
+  /// Optional scoped text direction captured from the originating subtree.
+  final TextDirection? textDirection;
+
   /// Convenience getter for the captured brightness.
   Brightness get brightness => glassTheme.brightness ?? Brightness.light;
 
-  /// Wraps [child] in both the captured [CupertinoTheme] and [GlassTheme].
-  Widget wrap(Widget child) => CupertinoTheme(
-    data: cupertinoTheme,
-    child: GlassTheme(data: glassTheme, child: child),
-  );
+  /// Wraps [child] in the captured [CupertinoTheme], [GlassTheme], and
+  /// (when present) [Directionality].
+  Widget wrap(Widget child) {
+    Widget wrapped = CupertinoTheme(
+      data: cupertinoTheme,
+      child: GlassTheme(data: glassTheme, child: child),
+    );
+    if (textDirection != null) {
+      wrapped = Directionality(textDirection: textDirection!, child: wrapped);
+    }
+    return wrapped;
+  }
 }
 
 /// Lightweight listener-free curved animation view for route transitions and

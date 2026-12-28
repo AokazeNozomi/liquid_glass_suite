@@ -52,15 +52,11 @@ Future<T?> showFoldAwareGlassModal<T>({
       horizontalMargin: 12,
       bottomMargin: 12,
       builder: (sheetCtx) {
-        final bottomInset = MediaQuery.viewInsetsOf(sheetCtx).bottom;
         return Material(
           type: MaterialType.transparency,
           child: InheritedGlassSurfaceStyle(
             surfaceStyle: GlassSurfaceStyle.solid,
-            child: Padding(
-              padding: padding.add(EdgeInsets.only(bottom: bottomInset)),
-              child: builder(sheetCtx),
-            ),
+            child: Padding(padding: padding, child: builder(sheetCtx)),
           ),
         );
       },

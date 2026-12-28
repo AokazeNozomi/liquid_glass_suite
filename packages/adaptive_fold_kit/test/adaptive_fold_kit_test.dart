@@ -955,4 +955,59 @@ void main() {
     await tester.pumpAndSettle();
     expect(ctrl.scale, closeTo(2.5, 0.01));
   });
+
+  testWidgets(
+    'showFoldAwareGlassModal avoids double keyboard viewInsets padding on compact screens',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 700);
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+
+      double? innerViewInsetBottom;
+      await tester.pumpWidget(
+        GlassTheme(
+          data: const GlassThemeData(),
+          child: MaterialApp(
+            home: Builder(
+              builder: (ctx) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () => showFoldAwareGlassModal<void>(
+                      context: ctx,
+                      padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+                      builder: (modalCtx) {
+                        innerViewInsetBottom = MediaQuery.viewInsetsOf(modalCtx)
+                            .bottom;
+                        return const SizedBox(
+                          key: ValueKey('compact-modal-body'),
+                          height: 120,
+                          child: Center(child: Text('Form Content')),
+                        );
+                      },
+                    ),
+                    child: const Text('Open Compact'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Compact'));
+      await tester.pumpAndSettle();
+
+      final sheetRect = tester.getRect(find.byType(GlassModalSheet));
+      final bodyRect = tester.getRect(
+        find.byKey(const ValueKey('compact-modal-body')),
+      );
+      expect(innerViewInsetBottom, 0.0);
+      expect(sheetRect.bottom, lessThanOrEqualTo(400));
+      expect(sheetRect.bottom - bodyRect.bottom, lessThan(60));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

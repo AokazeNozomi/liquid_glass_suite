@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as book;
@@ -38,7 +39,22 @@ Widget pullDown(BuildContext context) => GlassPullDownButton(
 @book.UseCase(name: 'Long press', type: GlassContextMenu, path: 'Presentations')
 Widget actions(BuildContext context) => GlassContextMenu(
   actions: [
-    GlassContextMenuAction(child: const Text('Copy'), onPressed: () {}),
+    GlassContextMenuAction(
+      icon: const Icon(CupertinoIcons.doc_on_doc),
+      child: const Text('Copy'),
+      onPressed: () {},
+    ),
+    GlassContextMenuAction(
+      icon: const Icon(CupertinoIcons.share),
+      child: const Text('Share'),
+      onPressed: () {},
+    ),
+    GlassContextMenuAction(
+      icon: const Icon(CupertinoIcons.trash),
+      isDestructive: true,
+      child: const Text('Delete'),
+      onPressed: () {},
+    ),
   ],
   child: const GlassContainer(
     padding: EdgeInsets.all(20),

@@ -45,7 +45,7 @@ class GlassContextMenu extends StatefulWidget {
     required this.child,
     required this.actions,
     this.previewBuilder,
-    this.menuWidth = 216,
+    this.menuWidth = 250,
     this.onOpen,
     this.onClose,
   });
@@ -75,15 +75,21 @@ class GlassContextMenu extends StatefulWidget {
 }
 
 class _GlassContextMenuState extends State<GlassContextMenu>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final GlobalKey _anchorKey = GlobalKey();
   final GlassAnchoredOverlaySession _overlay = GlassAnchoredOverlaySession();
   late final GlassMorphController _morph = GlassMorphController(vsync: this);
+  late final AnimationController _holdController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    reverseDuration: const Duration(milliseconds: 180),
+  );
 
   bool _isOpen = false;
   bool _lifted = false;
   Rect _anchorRect = Rect.zero;
   Rect _menuRect = Rect.zero;
+  TextStyle? _anchorTextStyle;
 
   @override
   void initState() {
@@ -96,7 +102,22 @@ class _GlassContextMenuState extends State<GlassContextMenu>
     _overlay.dispose();
     _morph.removeListener(_onMorphTick);
     _morph.dispose();
+    _holdController.dispose();
     super.dispose();
+  }
+
+  void _startHoldLift() {
+    if (widget.actions.isEmpty ||
+        _isOpen ||
+        GlassTheme.reduceMotionOf(context)) {
+      return;
+    }
+    _holdController.forward();
+  }
+
+  void _cancelHoldLift() {
+    if (_isOpen || _holdController.value == 0.0) return;
+    _holdController.reverse();
   }
 
   void _onMorphTick() {
@@ -118,9 +139,12 @@ class _GlassContextMenuState extends State<GlassContextMenu>
     if (anchor == null) return;
 
     _anchorRect = anchor.triggerRect;
+    _anchorTextStyle = DefaultTextStyle.of(context).style
+        .copyWith(decoration: TextDecoration.none);
+    _holdController.value = 0.0;
     final screenPadding =
         MediaQuery.paddingOf(context) + const EdgeInsets.all(14);
-    final estHeight = widget.actions.length * 44.0 + 16.0;
+    final estHeight = widget.actions.length * 44.0 + 20.0;
     final anchorForMenu = pointerGlobal != null
         ? Rect.fromCenter(center: pointerGlobal, width: 8, height: 8)
         : _anchorRect;
@@ -131,6 +155,7 @@ class _GlassContextMenuState extends State<GlassContextMenu>
       width: widget.menuWidth,
       height: estHeight,
       screenPadding: screenPadding,
+      alignment: GlassMenuAlignment.bottomCenter,
       autoAdjustToScreen: true,
       gap: 10.0,
     );
@@ -195,9 +220,10 @@ class _GlassContextMenuState extends State<GlassContextMenu>
       targetSize: _menuRect.size,
     );
 
-    const cardShape = LiquidRoundedSuperellipse(borderRadius: 24);
+    const cardShape = LiquidRoundedSuperellipse(borderRadius: 28);
 
     final capturedTheme = GlassTheme.capture(context);
+    final previewTextStyle = _anchorTextStyle ?? baseTextStyle;
 
     return capturedTheme.wrap(
       CallbackShortcuts(
@@ -211,10 +237,9 @@ class _GlassContextMenuState extends State<GlassContextMenu>
               finalDy: finalDy,
               scaleDelta: scaleDelta,
             );
-            final scrimSigma = 6.0 * t;
-            final scrimColor =
-                (isDark ? const Color(0x52000000) : const Color(0x28000000))
-                    .withValues(alpha: (isDark ? 0.32 : 0.16) * t);
+            final scrimSigma = 10.0 * t;
+            final scrimColor = const Color(0xFF000000)
+                .withValues(alpha: (isDark ? 0.46 : 0.18) * t);
             final previewScale = ui.lerpDouble(1.0, 1.03, t)!;
 
             final cardLeft = ui.lerpDouble(
@@ -238,7 +263,7 @@ class _GlassContextMenuState extends State<GlassContextMenu>
               child: DefaultTextStyle(
                 style: baseTextStyle,
                 child: Padding(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(10),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -262,7 +287,8 @@ class _GlassContextMenuState extends State<GlassContextMenu>
                                 )
                               : null,
                           isDestructive: action.isDestructive,
-                          borderRadius: 16,
+                          minHeight: 44,
+                          borderRadius: 18,
                           onTap: () => _close(action.onPressed),
                           child: action.child,
                         ),
@@ -332,10 +358,10 @@ class _GlassContextMenuState extends State<GlassContextMenu>
                     child: Transform.scale(
                       scale: previewScale,
                       child: DefaultTextStyle(
-                        style: baseTextStyle,
-                        child:
-                            widget.previewBuilder?.call(overlayContext) ??
-                            widget.child,
+                        style: previewTextStyle,
+                        child: widget.previewBuilder != null
+                            ? Builder(builder: widget.previewBuilder!)
+                            : widget.child,
                       ),
                     ),
                   ),
@@ -376,9 +402,23 @@ class _GlassContextMenuState extends State<GlassContextMenu>
     return GestureDetector(
       key: _anchorKey,
       behavior: HitTestBehavior.opaque,
+      onLongPressDown: (_) => _startHoldLift(),
+      onLongPressCancel: _cancelHoldLift,
+      onLongPressUp: _cancelHoldLift,
       onLongPress: _open,
       onSecondaryTapUp: (d) => _open(pointerGlobal: d.globalPosition),
-      child: inlineChild,
+      child: AnimatedBuilder(
+        animation: _holdController,
+        child: inlineChild,
+        builder: (context, child) {
+          final liftScale = ui.lerpDouble(
+            1.0,
+            1.035,
+            Curves.easeOutCubic.transform(_holdController.value),
+          )!;
+          return Transform.scale(scale: liftScale, child: child);
+        },
+      ),
     );
   }
 }

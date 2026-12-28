@@ -30,6 +30,45 @@ Future<void> main() async {
         }
       }
 
+      final rawFiles = data?['snapshotFiles'];
+      if (rawFiles is Map) {
+        final missing = <String>[];
+        final tempDirs = <String>{};
+        for (final entry in rawFiles.entries) {
+          final stem = entry.key.toString();
+          final srcPath = entry.value?.toString();
+          if (srcPath == null || srcPath.isEmpty) {
+            missing.add(stem);
+            continue;
+          }
+          final srcFile = File(srcPath);
+          if (!srcFile.existsSync()) {
+            missing.add('$stem ($srcPath)');
+            continue;
+          }
+          srcFile.copySync('${outDir.path}/$stem.png');
+          tempDirs.add(srcFile.parent.path);
+          try {
+            srcFile.deleteSync();
+          } catch (_) {}
+        }
+        for (final dirPath in tempDirs) {
+          final dir = Directory(dirPath);
+          try {
+            if (dir.existsSync() && dir.listSync().isEmpty) {
+              dir.deleteSync();
+            }
+          } catch (_) {}
+        }
+        if (missing.isNotEmpty) {
+          throw StateError(
+            'Missing iOS snapshot files on host filesystem (snapshotFiles '
+            'requires an iOS Simulator sharing the macOS host filesystem): '
+            '${missing.join(', ')}',
+          );
+        }
+      }
+
       final metadata = data?['metadata'] is Map
           ? Map<String, Object?>.from(data!['metadata'] as Map)
           : <String, Object?>{};

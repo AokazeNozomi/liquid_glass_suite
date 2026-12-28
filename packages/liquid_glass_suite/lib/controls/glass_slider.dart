@@ -23,8 +23,8 @@ class GlassSlider extends StatefulWidget {
     this.activeColor,
     this.inactiveColor,
     this.trackHeight = 6,
-    this.thumbWidth = 34,
-    this.thumbHeight = 22,
+    this.thumbWidth = 37,
+    this.thumbHeight = 24,
     this.semanticLabel,
     this.enableHaptics = true,
   }) : assert(max >= min, 'max must be >= min');
@@ -392,15 +392,15 @@ class _GlassSliderState extends State<GlassSlider>
                           restingShadows: _enabled
                               ? const [
                                   BoxShadow(
-                                    color: Color(0x38000000),
-                                    blurRadius: 7,
+                                    color: Color(0x26000000),
+                                    blurRadius: 6,
                                     offset: Offset(0, 2),
                                   ),
                                 ]
                               : const [
                                   BoxShadow(
-                                    color: Color(0x1A000000),
-                                    blurRadius: 7,
+                                    color: Color(0x14000000),
+                                    blurRadius: 6,
                                     offset: Offset(0, 2),
                                   ),
                                 ],

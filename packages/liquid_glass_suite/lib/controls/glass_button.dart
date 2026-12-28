@@ -182,7 +182,9 @@ class _GlassButtonState extends State<GlassButton> {
       inner = Padding(padding: widget.padding!, child: inner);
     } else if (widget.child == null) {
       inner = Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.symmetric(
+          horizontal: widget.style == GlassButtonStyle.plain ? 6 : 16,
+        ),
         child: inner,
       );
     }

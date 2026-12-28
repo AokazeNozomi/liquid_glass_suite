@@ -53,6 +53,7 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
         addTearDown(tester.view.resetViewInsets);
 
+        double? innerViewInsetBottom;
         await tester.pumpWidget(
           wrapCupertinoApp(
             Builder(
@@ -61,10 +62,14 @@ void main() {
                 onTap: () => GlassModalSheet.show<void>(
                   context: context,
                   detent: GlassSheetDetent.large,
-                  builder: (_) => const SizedBox(
-                    height: 600,
-                    child: Center(child: Text('Form Body')),
-                  ),
+                  builder: (sheetCtx) {
+                    innerViewInsetBottom = MediaQuery.viewInsetsOf(sheetCtx)
+                        .bottom;
+                    return const SizedBox(
+                      height: 600,
+                      child: Center(child: Text('Form Body')),
+                    );
+                  },
                 ),
               ),
             ),
@@ -77,6 +82,7 @@ void main() {
         final sheetRect = tester.getRect(find.byType(GlassModalSheet));
         expect(sheetRect.bottom, lessThanOrEqualTo(400));
         expect(sheetRect.top, greaterThanOrEqualTo(0));
+        expect(innerViewInsetBottom, 0.0);
         expect(tester.takeException(), isNull);
       },
     );

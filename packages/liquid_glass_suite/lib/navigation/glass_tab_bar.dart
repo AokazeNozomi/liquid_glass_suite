@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/physics.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
@@ -49,7 +50,7 @@ class GlassTabBar extends StatefulWidget {
     required this.onSelected,
     this.trailingAction,
     this.height = 62,
-    this.padding = const EdgeInsets.all(4),
+    this.padding = const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
     this.borderRadius,
     this.actionSpacing = 12,
     this.surfaceStyle,
@@ -117,6 +118,9 @@ class _GlassTabBarState extends State<GlassTabBar>
   bool _isPressed = false;
   int _lastHapticIndex = 0;
   double _velocityX = 0.0;
+  double? _pendingFlingVelocity;
+  final Set<int> _trackedPointers = <int>{};
+  bool _dragCancelled = false;
 
   @override
   void initState() {
@@ -141,8 +145,10 @@ class _GlassTabBarState extends State<GlassTabBar>
     if (!_isDragging &&
         (oldWidget.selectedIndex != widget.selectedIndex ||
             oldWidget.items.length != widget.items.length)) {
+      final velocity = _pendingFlingVelocity ?? 0.0;
+      _pendingFlingVelocity = null;
       _lastHapticIndex = nextIndex;
-      _animateToIndex(nextIndex.toDouble());
+      _animateToIndex(nextIndex.toDouble(), velocity: velocity);
     }
   }
 
@@ -199,21 +205,14 @@ class _GlassTabBarState extends State<GlassTabBar>
     return isRtl ? _clampedIndex(widget.items.length - 1 - clamped) : clamped;
   }
 
-  void _handlePanStart(
-    DragStartDetails details,
-    double trackWidth, {
-    required bool isRtl,
-  }) {
-    final idx = _indexForLocalX(
-      details.localPosition.dx,
-      trackWidth,
-      isRtl: isRtl,
-    );
+  void _handlePanStart() {
+    _dragCancelled = false;
+    _pendingFlingVelocity = null;
     setState(() {
       _isDragging = true;
       _isPressed = true;
       _velocityX = 0.0;
-      _lastHapticIndex = idx;
+      _lastHapticIndex = _clampedIndex(_positionController.value.round());
     });
     _setLensActive(true);
     _positionController.stop();
@@ -246,6 +245,20 @@ class _GlassTabBarState extends State<GlassTabBar>
   }
 
   void _handlePanEnd(DragEndDetails details, {required bool isRtl}) {
+    if (_dragCancelled) {
+      _dragCancelled = false;
+      _pendingFlingVelocity = null;
+      final current = _clampedIndex(widget.selectedIndex);
+      setState(() {
+        _isDragging = false;
+        _isPressed = false;
+        _velocityX = 0.0;
+        _lastHapticIndex = current;
+      });
+      _setLensActive(false);
+      _animateToIndex(current.toDouble());
+      return;
+    }
     final logicalVelocity = isRtl
         ? -details.velocity.pixelsPerSecond.dx
         : details.velocity.pixelsPerSecond.dx;
@@ -253,23 +266,37 @@ class _GlassTabBarState extends State<GlassTabBar>
     final target = _clampedIndex(
       (_positionController.value + velocityTabs * 0.14).round(),
     );
+    final clampedVelocity = velocityTabs.clamp(-6.0, 6.0);
     setState(() {
       _isDragging = false;
       _isPressed = false;
       _velocityX = 0.0;
     });
     _setLensActive(false);
-    _animateToIndex(target.toDouble(), velocity: velocityTabs.clamp(-6.0, 6.0));
-    if (target != _lastHapticIndex) {
-      _lastHapticIndex = target;
-      _emitSelectionFeedback();
-    }
     if (target != widget.selectedIndex) {
+      if (target != _lastHapticIndex) {
+        _lastHapticIndex = target;
+        _emitSelectionFeedback();
+      }
+      _pendingFlingVelocity = clampedVelocity;
       widget.onSelected(target);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _isDragging || _pendingFlingVelocity == null) return;
+        _pendingFlingVelocity = null;
+        final current = _clampedIndex(widget.selectedIndex);
+        _lastHapticIndex = current;
+        _animateToIndex(current.toDouble());
+      });
+    } else {
+      _pendingFlingVelocity = null;
+      _lastHapticIndex = target;
+      _animateToIndex(target.toDouble(), velocity: clampedVelocity);
     }
   }
 
   void _handleTap(int index) {
+    _dragCancelled = false;
+    _pendingFlingVelocity = null;
     if (index != widget.selectedIndex) {
       _emitSelectionFeedback();
       widget.onSelected(index);
@@ -284,21 +311,20 @@ class _GlassTabBarState extends State<GlassTabBar>
     final brightness = GlassTheme.brightnessOf(context);
     final isDark = brightness == Brightness.dark;
     final colors = GlassTheme.colorsOf(context);
-    final highContrast = GlassTheme.highContrastOf(context);
     final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
     final radius = widget.borderRadius ?? widget.height / 2;
-    final innerRadius = (radius - widget.padding.top).clamp(6.0, radius);
+    final innerRadius = radius <= 0
+        ? 0.0
+        : (radius - widget.padding.top).clamp(0.0, radius);
     final count = widget.items.length;
 
     final restingFill =
         widget.selectedColor ??
         (reduceTransparency
             ? (isDark ? const Color(0xFF3A3A3C) : const Color(0xFFE5E5EA))
-            : (isDark ? const Color(0x28FFFFFF) : const Color(0xD8FFFFFF)));
+            : (isDark ? const Color(0x30000000) : const Color(0x14000000)));
     final activeColor = colors.accent;
-    final inactiveColor = highContrast
-        ? colors.labelPrimary
-        : colors.labelSecondary;
+    final inactiveColor = colors.labelPrimary;
 
     final capsule = LayoutBuilder(
       builder: (context, constraints) {
@@ -315,116 +341,129 @@ class _GlassTabBarState extends State<GlassTabBar>
           widget.height,
         );
 
-        final interactive = GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: (d) =>
-              _handlePanStart(d, totalWidth, isRtl: isRtl),
-          onHorizontalDragUpdate: (d) =>
-              _handlePanUpdate(d, totalWidth, isRtl: isRtl),
-          onHorizontalDragEnd: (d) => _handlePanEnd(d, isRtl: isRtl),
-          onHorizontalDragCancel: () {
-            setState(() {
-              _isDragging = false;
-              _isPressed = false;
-              _velocityX = 0.0;
-            });
-            _setLensActive(false);
-            _animateToIndex(_clampedIndex(widget.selectedIndex).toDouble());
+        final interactive = Listener(
+          onPointerDown: (event) {
+            if (event.buttons == kPrimaryButton) {
+              _trackedPointers.add(event.pointer);
+              _dragCancelled = false;
+            }
           },
-          onTapDown: (_) {
-            setState(() => _isPressed = true);
-            _setLensActive(true);
+          onPointerUp: (event) {
+            if (_trackedPointers.remove(event.pointer)) {
+              _dragCancelled = false;
+            }
           },
-          onTapUp: (d) {
-            setState(() => _isPressed = false);
-            _setLensActive(false);
-            _handleTap(
-              _indexForLocalX(d.localPosition.dx, totalWidth, isRtl: isRtl),
-            );
+          onPointerCancel: (event) {
+            if (_trackedPointers.remove(event.pointer)) {
+              _dragCancelled = true;
+            }
           },
-          onTapCancel: () {
-            setState(() => _isPressed = false);
-            _setLensActive(false);
-          },
-          child: SizedBox(
-            width: totalWidth,
-            height: widget.height,
-            child: AnimatedBuilder(
-              animation: Listenable.merge([
-                _positionController,
-                _lensController,
-              ]),
-              builder: (context, _) {
-                final pos = _positionController.value.clamp(
-                  -0.08,
-                  (count - 1) + 0.08,
-                );
-                final lensT = Curves.easeOutCubic.transform(
-                  _lensController.value,
-                );
-                final scale = ui.lerpDouble(1.0, 1.04, lensT)!;
-                final squash =
-                    (_velocityX.abs() / 60.0).clamp(0.0, 0.06) * lensT;
-                final visualPos = isRtl ? (count - 1 - pos) : pos;
-                final pillLeft = widget.padding.left + visualPos * tabWidth;
-                final activeIdx = _clampedIndex(pos.round());
-                final activeTransform =
-                    _isDragging || _isPressed || lensT > 0.01;
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: (_) => _handlePanStart(),
+            onHorizontalDragUpdate: (d) =>
+                _handlePanUpdate(d, totalWidth, isRtl: isRtl),
+            onHorizontalDragEnd: (d) => _handlePanEnd(d, isRtl: isRtl),
+            onHorizontalDragCancel: () {
+              _dragCancelled = false;
+              _pendingFlingVelocity = null;
+              setState(() {
+                _isDragging = false;
+                _isPressed = false;
+                _velocityX = 0.0;
+              });
+              _setLensActive(false);
+              _animateToIndex(_clampedIndex(widget.selectedIndex).toDouble());
+            },
+            onTapDown: (_) {
+              setState(() => _isPressed = true);
+              _setLensActive(true);
+            },
+            onTapUp: (d) {
+              setState(() => _isPressed = false);
+              _setLensActive(false);
+              _handleTap(
+                _indexForLocalX(d.localPosition.dx, totalWidth, isRtl: isRtl),
+              );
+            },
+            onTapCancel: () {
+              setState(() => _isPressed = false);
+              _setLensActive(false);
+            },
+            child: SizedBox(
+              width: totalWidth,
+              height: widget.height,
+              child: AnimatedBuilder(
+                animation: Listenable.merge([
+                  _positionController,
+                  _lensController,
+                ]),
+                builder: (context, _) {
+                  final pos = _positionController.value.clamp(
+                    -0.08,
+                    (count - 1) + 0.08,
+                  );
+                  final lensT = Curves.easeOutCubic.transform(
+                    _lensController.value,
+                  );
+                  final scale = ui.lerpDouble(1.0, 1.04, lensT)!;
+                  final squash =
+                      (_velocityX.abs() / 60.0).clamp(0.0, 0.06) * lensT;
+                  final visualPos = isRtl ? (count - 1 - pos) : pos;
+                  final pillLeft = widget.padding.left + visualPos * tabWidth;
+                  final activeIdx = _clampedIndex(pos.round());
+                  final activeTransform =
+                      _isDragging || _isPressed || lensT > 0.01;
 
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: pillLeft,
-                      top: widget.padding.top,
-                      width: tabWidth,
-                      height: pillHeight,
-                      child: IgnorePointer(
-                        child: GlassLensThumb(
-                          lensProgress: lensT,
-                          shape: LiquidRoundedSuperellipse(
-                            borderRadius: innerRadius,
-                          ),
-                          restingColor: restingFill,
-                          restingMinOpacity: 0.14,
-                          restingShadows: [
-                            BoxShadow(
-                              color: isDark
-                                  ? const Color(0x3D000000)
-                                  : const Color(0x18000000),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned(
+                        left: pillLeft,
+                        top: widget.padding.top,
+                        width: tabWidth,
+                        height: pillHeight,
+                        child: IgnorePointer(
+                          child: GlassLensThumb(
+                            lensProgress: lensT,
+                            shape: LiquidRoundedSuperellipse(
+                              borderRadius: innerRadius,
                             ),
-                          ],
-                          scaleX: activeTransform ? scale + squash : 1.0,
-                          scaleY: activeTransform ? scale - squash * 0.5 : 1.0,
+                            restingColor: restingFill,
+                            restingMinOpacity: 0.14,
+                            restingShadows: const [],
+                            scaleX: activeTransform ? scale + squash : 1.0,
+                            scaleY: activeTransform
+                                ? scale - squash * 0.5
+                                : 1.0,
+                          ),
                         ),
                       ),
-                    ),
-                    Positioned.fill(
-                      child: Padding(
-                        padding: widget.padding,
-                        child: Row(
-                          children: [
-                            for (var i = 0; i < count; i++)
-                              Expanded(
-                                child: _TabButton(
-                                  item: widget.items[i],
-                                  isSelected: i == activeIdx,
-                                  color: i == activeIdx
-                                      ? activeColor
-                                      : inactiveColor,
-                                  badgeColor: colors.destructive,
-                                  onTap: () => _handleTap(i),
+                      Positioned.fill(
+                        child: Padding(
+                          padding: widget.padding,
+                          child: Row(
+                            children: [
+                              for (var i = 0; i < count; i++)
+                                Expanded(
+                                  child: _TabButton(
+                                    item: widget.items[i],
+                                    isSelected: i == activeIdx,
+                                    color: i == activeIdx
+                                        ? activeColor
+                                        : inactiveColor,
+                                    badgeColor: colors.destructive,
+                                    onTap: () => _handleTap(i),
+                                  ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                );
-              },
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         );
@@ -446,16 +485,21 @@ class _GlassTabBarState extends State<GlassTabBar>
 
     final trailingAction = widget.trailingAction;
     return BackdropGroup(
-      child: Row(
-        mainAxisSize: MainAxisSize.max,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(child: capsule),
-          if (trailingAction != null) ...[
-            SizedBox(width: widget.actionSpacing),
-            trailingAction,
-          ],
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final bounded = constraints.hasBoundedWidth;
+          return Row(
+            mainAxisSize: bounded ? MainAxisSize.max : MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (bounded) Expanded(child: capsule) else capsule,
+              if (trailingAction != null) ...[
+                SizedBox(width: widget.actionSpacing),
+                trailingAction,
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -544,9 +588,9 @@ class _TabButton extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                  letterSpacing: -0.1,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.0,
                   color: color,
                   decoration: TextDecoration.none,
                 ),

@@ -10,3 +10,5 @@ coverage/
 pubspec.lock
 .visual_review/
 apps/widgetbook/test/failures/
+apps/native_reference/*.xcodeproj/
+apps/native_reference/build/

@@ -131,5 +131,21 @@ void main() {
         expect(find.byType(Opacity), findsNothing);
       },
     );
+
+    testWidgets('uses calibrated iOS 27.2 thumb dimensions', (tester) async {
+      await tester.pumpWidget(
+        wrapApp(
+          const SizedBox(
+            width: 300,
+            child: GlassSlider(value: 0.45, onChanged: _noop),
+          ),
+        ),
+      );
+      final thumb = tester.getSize(find.byType(GlassLensThumb));
+      expect(thumb.width, 37.0);
+      expect(thumb.height, 24.0);
+    });
   });
 }
+
+void _noop(double _) {}
