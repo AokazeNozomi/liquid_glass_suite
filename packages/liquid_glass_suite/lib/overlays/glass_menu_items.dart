@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 
+import '../surfaces/glass_vibrant_tint.dart';
 import '../theme/glass_theme.dart';
 
 /// Registration record for press-and-drag selection inside `GlassMenu`.
@@ -358,13 +359,25 @@ class _GlassMenuItemState extends State<GlassMenuItem> {
         ? widget.trailing
         : (widget.trailing ??
               (widget.isSelected
-                  ? Icon(
-                      CupertinoIcons.checkmark_alt,
-                      size: 16,
-                      color: widget.isDestructive
-                          ? colors.destructive
-                          : colors.accent,
-                    )
+                  ? ((widget.enabled && !widget.isDestructive)
+                        ? GlassVibrantTint(
+                            color: colors.accent,
+                            child: const Icon(
+                              CupertinoIcons.checkmark_alt,
+                              size: 16,
+                            ),
+                          )
+                        : Icon(
+                            CupertinoIcons.checkmark_alt,
+                            size: 16,
+                            color:
+                                (widget.isDestructive
+                                        ? colors.destructive
+                                        : colors.accent)
+                                    .withValues(
+                                      alpha: widget.enabled ? 1.0 : 0.42,
+                                    ),
+                          ))
                   : null));
 
     final leadingChildren = <Widget>[

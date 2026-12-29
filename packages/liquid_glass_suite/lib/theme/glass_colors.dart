@@ -28,7 +28,15 @@ class GlassColors {
   final Color labelPrimary;
   final Color labelSecondary;
   final Color labelTertiary;
+
+  /// Primary brand accent used for filled prominent surfaces, tracks, and
+  /// active controls paired with white foregrounds.
   final Color accent;
+
+  /// Higher-luminance foreground accent retained for standalone text links and
+  /// companion-kit non-glass tinted accents (`adaptive_fold_kit`,
+  /// `liquid_glass_media`). Live glass foreground icons, labels, and selection
+  /// pills use [accent] through `GlassVibrantTint`.
   final Color accentLink;
   final Color destructive;
   final Color cardFill;
@@ -96,8 +104,16 @@ class GlassColors {
       labelTertiary: highContrast
           ? (isDark ? const Color(0xCCFFFFFF) : const Color(0xB81C1C1E))
           : null,
-      accent: accentColor,
-      accentLink: accentColor,
+      accent:
+          accentColor ??
+          (highContrast
+              ? (isDark ? const Color(0xFF409CFF) : const Color(0xFF0066CC))
+              : null),
+      accentLink:
+          accentColor ??
+          (highContrast
+              ? (isDark ? const Color(0xFF64B8FF) : const Color(0xFF0066CC))
+              : null),
       cardBorder: highContrast
           ? (isDark ? const Color(0x52FFFFFF) : const Color(0x40000000))
           : null,

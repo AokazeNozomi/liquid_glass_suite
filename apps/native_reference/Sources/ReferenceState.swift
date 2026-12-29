@@ -9,6 +9,12 @@ enum BenchmarkScenario: String, CaseIterable, Identifiable {
     case sliderVolume = "controls/glassslider/volume"
     case contextMenu = "presentations/glasscontextmenu/long-press"
     case tabBar = "navigation/glasstabbar/tabs"
+    case tabBarMinimized = "navigation/glasstabbar/minimized"
+    case tabBarSearchActive = "navigation/glasstabbar/search-active"
+    case tabBarWithAccessory = "navigation/glasstabbar/with-accessory"
+    case navBarToolbar = "navigation/glassnavbar/toolbar"
+    case sidebarSplitView = "navigation/glasssidebar/split"
+    case darkGlassOpticsProbe = "probe/dark-glass-optics"
 
     var id: String { rawValue }
 
@@ -19,6 +25,12 @@ enum BenchmarkScenario: String, CaseIterable, Identifiable {
         case .sliderVolume: "Slider"
         case .contextMenu: "Menu"
         case .tabBar: "TabBar"
+        case .tabBarMinimized: "TabMin"
+        case .tabBarSearchActive: "TabSearch"
+        case .tabBarWithAccessory: "TabAcc"
+        case .navBarToolbar: "NavTool"
+        case .sidebarSplitView: "Sidebar"
+        case .darkGlassOpticsProbe: "Probe"
         }
     }
 }
@@ -53,6 +65,7 @@ enum BenchmarkBackdrop: String, CaseIterable, Identifiable {
     case grid
     case paper
     case ink
+    case cyan
 
     var id: String { rawValue }
 

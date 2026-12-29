@@ -235,5 +235,53 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'InheritedGlassButtonStyle renders plain buttons with foregroundColor and no inner GlassContainer',
+      (tester) async {
+        await tester.pumpWidget(
+          harness(
+            brightness: Brightness.light,
+            child: InheritedGlassButtonStyle(
+              style: GlassButtonStyle.plain,
+              foregroundColor: CupertinoColors.white,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GlassIconButton(
+                    icon: const Icon(CupertinoIcons.checkmark),
+                    semanticLabel: 'Done',
+                    onPressed: () {},
+                  ),
+                  GlassButton(label: 'Apply', onTap: () {}),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byType(GlassContainer), findsNothing);
+        final iconTheme = tester.widget<IconTheme>(
+          find
+              .ancestor(
+                of: find.byIcon(CupertinoIcons.checkmark),
+                matching: find.byType(IconTheme),
+              )
+              .first,
+        );
+        expect(iconTheme.data.color, CupertinoColors.white);
+        final labelStyle = tester
+            .widget<DefaultTextStyle>(
+              find
+                  .ancestor(
+                    of: find.text('Apply'),
+                    matching: find.byType(DefaultTextStyle),
+                  )
+                  .first,
+            )
+            .style;
+        expect(labelStyle.color, CupertinoColors.white);
+      },
+    );
   });
 }

@@ -508,15 +508,71 @@ final directories = <_widgetbook.WidgetbookNode>[
     name: 'Navigation',
     children: [
       _widgetbook.WidgetbookComponent(
+        name: 'GlassNavigationBar',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Inline',
+            builder: _glass_catalog_navigation.navBarInline,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Large title',
+            builder: _glass_catalog_navigation.navBarLargeTitle,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'GlassNavigationSplitView',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Compact',
+            builder: _glass_catalog_navigation.splitViewCompact,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Wide split',
+            builder: _glass_catalog_navigation.splitViewWide,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'GlassSidebar',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Library sections',
+            builder: _glass_catalog_navigation.sidebarLibrary,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
         name: 'GlassTabBar',
         useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Minimized',
+            builder: _glass_catalog_navigation.tabsMinimized,
+          ),
+          _widgetbook.WidgetbookUseCase(
+            name: 'Search active',
+            builder: _glass_catalog_navigation.tabsSearchActive,
+          ),
           _widgetbook.WidgetbookUseCase(
             name: 'Tabs',
             builder: _glass_catalog_navigation.tabs,
           ),
           _widgetbook.WidgetbookUseCase(
+            name: 'With accessory',
+            builder: _glass_catalog_navigation.tabsWithAccessory,
+          ),
+          _widgetbook.WidgetbookUseCase(
             name: 'With badge',
             builder: _glass_catalog_navigation.tabsWithBadge,
+          ),
+        ],
+      ),
+      _widgetbook.WidgetbookComponent(
+        name: 'GlassToolbar',
+        useCases: [
+          _widgetbook.WidgetbookUseCase(
+            name: 'Action clusters',
+            builder: _glass_catalog_navigation.toolbarClusters,
           ),
         ],
       ),

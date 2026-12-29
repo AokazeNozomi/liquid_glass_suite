@@ -451,8 +451,50 @@ void main() {
         );
 
         expect(defaultLight.accent, const Color(0xFF0088FF));
+        expect(defaultLight.accentLink, const Color(0xFF0088FF));
         expect(explicitLight.accent, const Color(0xFF0A84FF));
+        expect(explicitLight.accentLink, const Color(0xFF0A84FF));
         expect(defaultDark.accent, const Color(0xFF0091FF));
+        expect(defaultDark.accentLink, const Color(0xFF3DA6FF));
+
+        final hcDark = GlassColors.forBrightness(
+          Brightness.dark,
+          highContrast: true,
+        );
+        final hcLight = GlassColors.forBrightness(
+          Brightness.light,
+          highContrast: true,
+        );
+        final hcOverride = GlassColors.forBrightness(
+          Brightness.dark,
+          highContrast: true,
+          accentColor: const Color(0xFF0A84FF),
+        );
+        expect(hcDark.accent, const Color(0xFF409CFF));
+        expect(hcDark.accentLink, const Color(0xFF64B8FF));
+        expect(hcLight.accent, const Color(0xFF0066CC));
+        expect(hcLight.accentLink, const Color(0xFF0066CC));
+        expect(hcOverride.accent, const Color(0xFF0A84FF));
+        expect(hcOverride.accentLink, const Color(0xFF0A84FF));
+
+        final darkSidebarSpec = GlassPresets.resolve(
+          brightness: Brightness.dark,
+          profile: GlassOpticalProfile.regular,
+          role: GlassSurfaceRole.sidebar,
+        );
+        final darkChromeSpec = GlassPresets.resolve(
+          brightness: Brightness.dark,
+          profile: GlassOpticalProfile.regular,
+          role: GlassSurfaceRole.chrome,
+        );
+        final lightSidebarSpec = GlassPresets.resolve(
+          brightness: Brightness.light,
+          profile: GlassOpticalProfile.regular,
+          role: GlassSurfaceRole.sidebar,
+        );
+        expect(darkSidebarSpec.settings.tintAmount, greaterThanOrEqualTo(0.55));
+        expect(darkChromeSpec.settings.tintAmount, 0.0);
+        expect(lightSidebarSpec.settings.tintAmount, 0.0);
       },
     );
 

@@ -17,6 +17,35 @@ enum GlassButtonStyle {
   plain,
 }
 
+/// Propagates a default [GlassButtonStyle] and optional [foregroundColor] to
+/// descendant [GlassButton] and [GlassIconButton] controls inside grouped pills
+/// and toolbar clusters.
+class InheritedGlassButtonStyle extends InheritedWidget {
+  const InheritedGlassButtonStyle({
+    super.key,
+    required this.style,
+    this.foregroundColor,
+    required super.child,
+  });
+
+  /// Default button prominence style when descendants do not specify one.
+  final GlassButtonStyle style;
+
+  /// Optional foreground color override for icons and labels when descendants
+  /// are not [GlassButtonStyle.prominent].
+  final Color? foregroundColor;
+
+  /// Returns the nearest [InheritedGlassButtonStyle], if any.
+  static InheritedGlassButtonStyle? maybeOf(BuildContext context) {
+    return context
+        .dependOnInheritedWidgetOfExactType<InheritedGlassButtonStyle>();
+  }
+
+  @override
+  bool updateShouldNotify(InheritedGlassButtonStyle oldWidget) =>
+      style != oldWidget.style || foregroundColor != oldWidget.foregroundColor;
+}
+
 /// Tactile Liquid Glass button powered by [LiquidStretch] and [GlassGlow].
 class GlassButton extends StatefulWidget {
   const GlassButton({
@@ -25,7 +54,7 @@ class GlassButton extends StatefulWidget {
     this.child,
     this.icon,
     required this.onTap,
-    this.style = GlassButtonStyle.filled,
+    this.style,
     this.height = 44,
     this.width,
     this.shape = const LiquidRoundedSuperellipse(borderRadius: 22),
@@ -46,7 +75,7 @@ class GlassButton extends StatefulWidget {
     super.key,
     required Widget this.child,
     required this.onTap,
-    this.style = GlassButtonStyle.filled,
+    this.style,
     this.height = 44,
     this.width,
     this.shape = const LiquidRoundedSuperellipse(borderRadius: 22),
@@ -75,8 +104,9 @@ class GlassButton extends StatefulWidget {
   /// Tap callback. Disabled when `null` or [enabled] is `false`.
   final VoidCallback? onTap;
 
-  /// Visual style variant.
-  final GlassButtonStyle style;
+  /// Visual style variant. Defaults to [InheritedGlassButtonStyle.style] or
+  /// [GlassButtonStyle.filled].
+  final GlassButtonStyle? style;
 
   /// Button height in logical pixels.
   final double? height;
@@ -135,16 +165,20 @@ class _GlassButtonState extends State<GlassButton> {
     final effectiveSurfaceStyle =
         widget.surfaceStyle ?? InheritedGlassSurfaceStyle.of(context);
 
+    final inheritedButton = InheritedGlassButtonStyle.maybeOf(context);
+    final effectiveStyle =
+        widget.style ?? inheritedButton?.style ?? GlassButtonStyle.filled;
     final colors = GlassTheme.colorsOf(context);
-    final effectiveTint = switch (widget.style) {
+    final effectiveTint = switch (effectiveStyle) {
       GlassButtonStyle.prominent => widget.tintColor ?? colors.accent,
       GlassButtonStyle.filled => widget.tintColor,
       GlassButtonStyle.plain => null,
     };
 
-    final fg = widget.style == GlassButtonStyle.prominent
+    final fg = effectiveStyle == GlassButtonStyle.prominent
         ? CupertinoColors.white
-        : (isDark ? CupertinoColors.white : const Color(0xFF111318));
+        : (inheritedButton?.foregroundColor ??
+              (isDark ? CupertinoColors.white : const Color(0xFF111318)));
     final effectiveFg = widget.enabled ? fg : fg.withValues(alpha: 0.42);
 
     Widget inner =
@@ -183,13 +217,13 @@ class _GlassButtonState extends State<GlassButton> {
     } else if (widget.child == null) {
       inner = Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: widget.style == GlassButtonStyle.plain ? 6 : 16,
+          horizontal: effectiveStyle == GlassButtonStyle.plain ? 6 : 16,
         ),
         child: inner,
       );
     }
 
-    if (!widget.enabled) {
+    if (!widget.enabled || inheritedButton?.foregroundColor != null) {
       inner = DefaultTextStyle.merge(
         style: TextStyle(color: effectiveFg),
         child: IconTheme.merge(
@@ -203,7 +237,7 @@ class _GlassButtonState extends State<GlassButton> {
 
     final interactiveContent = widget.enableGlow && _interactive
         ? GlassGlow(
-            glowColor: widget.style == GlassButtonStyle.prominent
+            glowColor: effectiveStyle == GlassButtonStyle.prominent
                 ? const Color(0x38FFFFFF)
                 : (isDark ? const Color(0x2BFFFFFF) : const Color(0x30FFFFFF)),
             child: centeredInner,
@@ -211,7 +245,7 @@ class _GlassButtonState extends State<GlassButton> {
         : centeredInner;
 
     Widget body;
-    if (widget.style == GlassButtonStyle.plain) {
+    if (effectiveStyle == GlassButtonStyle.plain) {
       body = AnimatedContainer(
         duration: reduceMotion
             ? Duration.zero
@@ -236,7 +270,7 @@ class _GlassButtonState extends State<GlassButton> {
         surfaceStyle: effectiveSurfaceStyle,
         useOwnLayer: widget.useOwnLayer,
         grouped: widget.grouped,
-        prominentSheen: widget.style == GlassButtonStyle.prominent,
+        prominentSheen: effectiveStyle == GlassButtonStyle.prominent,
         child: interactiveContent,
       );
     }
@@ -279,6 +313,7 @@ class GlassIconButton extends StatelessWidget {
     this.semanticLabel,
     this.tooltip,
     this.shape = const LiquidOval(),
+    this.style,
     this.surfaceStyle,
     this.useOwnLayer = false,
     this.grouped = false,
@@ -306,6 +341,10 @@ class GlassIconButton extends StatelessWidget {
 
   /// Button silhouette shape.
   final LiquidShape shape;
+
+  /// Visual style variant. Defaults to [InheritedGlassButtonStyle.style] or
+  /// [GlassButtonStyle.filled].
+  final GlassButtonStyle? style;
 
   /// Overrides [InheritedGlassSurfaceStyle.of].
   final GlassSurfaceStyle? surfaceStyle;
@@ -340,6 +379,7 @@ class GlassIconButton extends StatelessWidget {
       padding: EdgeInsets.zero,
       onTap: onPressed,
       enabled: enabled,
+      style: style,
       tintColor: tintColor,
       surfaceStyle: surfaceStyle,
       useOwnLayer: useOwnLayer,

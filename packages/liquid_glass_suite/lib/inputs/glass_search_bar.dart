@@ -23,8 +23,10 @@ class GlassSearchBar extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.onCancel,
+    this.tintColor,
     this.surfaceStyle,
     this.useOwnLayer = false,
+    this.grouped = false,
   });
 
   final TextEditingController? controller;
@@ -38,8 +40,15 @@ class GlassSearchBar extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final VoidCallback? onCancel;
+
+  /// Optional glass tint override applied to the capsule and cancel button.
+  final Color? tintColor;
+
   final GlassSurfaceStyle? surfaceStyle;
   final bool useOwnLayer;
+
+  /// Joins an ancestor [LiquidGlassBlendGroup].
+  final bool grouped;
 
   @override
   State<GlassSearchBar> createState() => _GlassSearchBarState();
@@ -162,8 +171,10 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
       height: widget.height,
       shape: LiquidRoundedSuperellipse(borderRadius: widget.height / 2),
       role: GlassSurfaceRole.chrome,
+      tintColor: widget.tintColor,
       surfaceStyle: widget.surfaceStyle,
       useOwnLayer: widget.useOwnLayer,
+      grouped: widget.grouped,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(
         children: [
@@ -198,40 +209,47 @@ class _GlassSearchBarState extends State<GlassSearchBar> {
       ),
     );
 
+    final cancelWidget = showCancel
+        ? Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8),
+            child: widget.cancelAsIcon
+                ? GlassIconButton(
+                    size: widget.height,
+                    semanticLabel: 'Close search',
+                    icon: Icon(CupertinoIcons.xmark, size: 18, color: fg),
+                    tintColor: widget.tintColor,
+                    surfaceStyle: widget.surfaceStyle,
+                    useOwnLayer: widget.useOwnLayer,
+                    grouped: widget.grouped,
+                    onPressed: _handleCancel,
+                  )
+                : GlassButton(
+                    label: 'Cancel',
+                    height: widget.height,
+                    shape: LiquidRoundedSuperellipse(
+                      borderRadius: widget.height / 2,
+                    ),
+                    tintColor: widget.tintColor,
+                    surfaceStyle: widget.surfaceStyle,
+                    useOwnLayer: widget.useOwnLayer,
+                    grouped: widget.grouped,
+                    onTap: _handleCancel,
+                  ),
+          )
+        : const SizedBox.shrink();
+
     return Row(
       children: [
         Expanded(child: capsule),
-        AnimatedSize(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          alignment: AlignmentDirectional.centerStart,
-          child: showCancel
-              ? Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 8),
-                  child: widget.cancelAsIcon
-                      ? GlassIconButton(
-                          size: widget.height,
-                          semanticLabel: 'Close search',
-                          icon: Icon(CupertinoIcons.xmark, size: 18, color: fg),
-                          surfaceStyle: widget.surfaceStyle,
-                          useOwnLayer: widget.useOwnLayer,
-                          onPressed: _handleCancel,
-                        )
-                      : GlassButton(
-                          label: 'Cancel',
-                          height: widget.height,
-                          shape: LiquidRoundedSuperellipse(
-                            borderRadius: widget.height / 2,
-                          ),
-                          surfaceStyle: widget.surfaceStyle,
-                          useOwnLayer: widget.useOwnLayer,
-                          onTap: _handleCancel,
-                        ),
-                )
-              : const SizedBox.shrink(),
-        ),
+        if (reduceMotion)
+          cancelWidget
+        else
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: AlignmentDirectional.centerStart,
+            child: cancelWidget,
+          ),
       ],
     );
   }

@@ -82,6 +82,10 @@ struct BackdropView: View {
         case .ink:
             Color.black
                 .ignoresSafeArea()
+
+        case .cyan:
+            Color(.sRGB, red: 0x72 / 255.0, green: 0xCA / 255.0, blue: 0xCA / 255.0, opacity: 1)
+                .ignoresSafeArea()
         }
     }
 }
