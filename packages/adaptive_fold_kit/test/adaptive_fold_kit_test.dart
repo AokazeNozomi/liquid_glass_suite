@@ -1010,4 +1010,180 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'GlassTitlePill sets TextDecoration.none and morphs cleanly without Material ancestor',
+    (tester) async {
+      await tester.pumpWidget(
+        CupertinoApp(
+          theme: const CupertinoThemeData(brightness: Brightness.dark),
+          home: GlassTheme(
+            data: const GlassThemeData(
+              profile: GlassOpticalProfile.clear,
+              feedback: NoopGlassFeedback(),
+            ),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 24, left: 24),
+                child: GlassTitlePill(
+                  title: 'Volume 1',
+                  popoverBuilder: (_, _) => const SizedBox(
+                    height: 80,
+                    child: Center(child: Text('Chapters')),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final pillText = tester.widget<Text>(find.text('Volume 1'));
+      expect(pillText.style?.decoration, TextDecoration.none);
+
+      await tester.tap(find.text('Volume 1'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 24));
+
+      final placeholderFinder = find.text('Volume 1');
+      expect(placeholderFinder, findsOneWidget);
+      expect(
+        DefaultTextStyle.of(tester.element(placeholderFinder)).style.decoration,
+        TextDecoration.none,
+      );
+      expect(
+        tester.widget<Text>(placeholderFinder).style?.decoration,
+        TextDecoration.none,
+      );
+      expect(
+        find.ancestor(of: placeholderFinder, matching: find.byType(Center)),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'ZoomableMediaViewport 2-finger pinch zooms inside PageView with enableVerticalDismiss',
+    (tester) async {
+      final ctrl = ZoomableMediaViewportController();
+      addTearDown(ctrl.dispose);
+      final zoomChanges = <bool>[];
+      var dismissUpdates = 0;
+      var dismissEnds = 0;
+      var isZoomed = false;
+
+      await tester.pumpWidget(
+        GlassTheme(
+          data: const GlassThemeData(),
+          child: MaterialApp(
+            home: Scaffold(
+              body: StatefulBuilder(
+                builder: (_, setState) => SizedBox(
+                  width: 400,
+                  height: 500,
+                  child: PageView(
+                    physics: isZoomed
+                        ? const NeverScrollableScrollPhysics()
+                        : const BouncingScrollPhysics(),
+                    children: [
+                      ZoomableMediaViewport(
+                        controller: ctrl,
+                        enableVerticalDismiss: true,
+                        onZoomChanged: (z) {
+                          zoomChanges.add(z);
+                          setState(() => isZoomed = z);
+                        },
+                        onDismissDragUpdate: (_) => dismissUpdates++,
+                        onDismissDragEnd: (_) => dismissEnds++,
+                        child: const Center(child: Text('Pinch Page 0')),
+                      ),
+                      const Center(child: Text('Pinch Page 1')),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final finger1 = await tester.startGesture(
+        const Offset(160, 250),
+        pointer: 101,
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pump();
+      // Slight initial movement before the second finger touches down.
+      await finger1.moveBy(const Offset(4, 3));
+      await tester.pump();
+
+      final finger2 = await tester.startGesture(
+        const Offset(240, 250),
+        pointer: 102,
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pump();
+
+      await finger1.moveBy(const Offset(-40, 0));
+      await finger2.moveBy(const Offset(40, 0));
+      await tester.pump();
+
+      await finger1.moveBy(const Offset(-40, 0));
+      await finger2.moveBy(const Offset(40, 0));
+      await tester.pump();
+
+      await finger1.up();
+      await finger2.up();
+      await tester.pumpAndSettle();
+
+      expect(ctrl.scale, greaterThan(1.0));
+      expect(ctrl.isZoomed, isTrue);
+      expect(zoomChanges, contains(true));
+      expect(dismissUpdates, 0);
+      expect(dismissEnds, 0);
+      expect(find.text('Pinch Page 0'), findsOneWidget);
+      expect(find.text('Pinch Page 1'), findsNothing);
+
+      // Reset and also verify a vertical 2-finger pinch never triggers dismiss.
+      ctrl.resetZoom(animate: false);
+      await tester.pumpAndSettle();
+      zoomChanges.clear();
+      dismissUpdates = 0;
+      dismissEnds = 0;
+
+      final v1 = await tester.startGesture(
+        const Offset(200, 210),
+        pointer: 103,
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pump();
+      await v1.moveBy(const Offset(0, -4));
+      await tester.pump();
+
+      final v2 = await tester.startGesture(
+        const Offset(200, 290),
+        pointer: 104,
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pump();
+      await v1.moveBy(const Offset(0, -40));
+      await v2.moveBy(const Offset(0, 40));
+      await tester.pump();
+      await v1.moveBy(const Offset(0, -40));
+      await v2.moveBy(const Offset(0, 40));
+      await tester.pump();
+      await v1.up();
+      await v2.up();
+      await tester.pumpAndSettle();
+
+      expect(ctrl.scale, greaterThan(1.0));
+      expect(ctrl.isZoomed, isTrue);
+      expect(zoomChanges, contains(true));
+      expect(dismissUpdates, 0);
+      expect(dismissEnds, 0);
+      expect(find.text('Pinch Page 0'), findsOneWidget);
+    },
+  );
 }

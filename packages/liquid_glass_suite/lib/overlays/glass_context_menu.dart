@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
@@ -87,6 +88,7 @@ class _GlassContextMenuState extends State<GlassContextMenu>
 
   bool _isOpen = false;
   bool _lifted = false;
+  bool _awaitingOverlayUnmount = false;
   Rect _anchorRect = Rect.zero;
   Rect _menuRect = Rect.zero;
   TextStyle? _anchorTextStyle;
@@ -95,6 +97,65 @@ class _GlassContextMenuState extends State<GlassContextMenu>
   void initState() {
     super.initState();
     _morph.addListener(_onMorphTick);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!TickerMode.valuesOf(context).enabled &&
+        (_overlay.isAttached || (_lifted && !_awaitingOverlayUnmount))) {
+      _detachOverlayForDisabledTickers();
+    }
+  }
+
+  @override
+  void deactivate() {
+    if ((_overlay.isAttached || (_lifted && !_awaitingOverlayUnmount)) &&
+        !TickerMode.getValuesNotifier(context).value.enabled) {
+      _detachOverlayForDisabledTickers();
+    }
+    super.deactivate();
+  }
+
+  void _detachOverlayForDisabledTickers() {
+    final wasOpen = _isOpen;
+    final wasAttached = _overlay.isAttached;
+    final inBuildPhase =
+        SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks;
+    _isOpen = false;
+    _overlay.remove(restoreFocus: false);
+    if (inBuildPhase && wasAttached && widget.previewBuilder == null) {
+      _awaitingOverlayUnmount = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _awaitingOverlayUnmount = false;
+        if (mounted && !_isOpen && !_overlay.isAttached && _lifted) {
+          setState(() => _lifted = false);
+        }
+      });
+    } else {
+      _awaitingOverlayUnmount = false;
+      _lifted = false;
+    }
+    if (inBuildPhase) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_isOpen && !_overlay.isAttached) {
+          _morph.reset();
+        }
+      });
+    } else {
+      _morph.reset();
+    }
+    if (wasOpen) {
+      final onClose = widget.onClose;
+      if (inBuildPhase) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) onClose?.call();
+        });
+      } else {
+        onClose?.call();
+      }
+    }
   }
 
   @override
@@ -164,6 +225,7 @@ class _GlassContextMenuState extends State<GlassContextMenu>
     _morph.setDisableAnimations(GlassTheme.reduceMotionOf(context));
     _isOpen = true;
     _lifted = true;
+    _awaitingOverlayUnmount = false;
     widget.onOpen?.call();
 
     if (widget.previewBuilder != null) {
@@ -184,7 +246,11 @@ class _GlassContextMenuState extends State<GlassContextMenu>
   }
 
   void _close([VoidCallback? after]) {
-    if (!_isOpen && !_overlay.isAttached && !_lifted) return;
+    if (!_isOpen &&
+        !_overlay.isAttached &&
+        (!_lifted || _awaitingOverlayUnmount)) {
+      return;
+    }
     _isOpen = false;
     _morph.setDisableAnimations(GlassTheme.reduceMotionOf(context));
     _morph.close();
@@ -335,18 +401,21 @@ class _GlassContextMenuState extends State<GlassContextMenu>
               fit: StackFit.expand,
               children: [
                 Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _close,
-                    child: reduceTransparency
-                        ? ColoredBox(color: scrimColor)
-                        : BackdropFilter(
-                            filter: ui.ImageFilter.blur(
-                              sigmaX: math.max(0.001, scrimSigma),
-                              sigmaY: math.max(0.001, scrimSigma),
+                  child: IgnorePointer(
+                    ignoring: _morph.isClosing,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _close,
+                      child: reduceTransparency
+                          ? ColoredBox(color: scrimColor)
+                          : BackdropFilter(
+                              filter: ui.ImageFilter.blur(
+                                sigmaX: math.max(0.001, scrimSigma),
+                                sigmaY: math.max(0.001, scrimSigma),
+                              ),
+                              child: ColoredBox(color: scrimColor),
                             ),
-                            child: ColoredBox(color: scrimColor),
-                          ),
+                    ),
                   ),
                 ),
                 Positioned(
@@ -371,10 +440,13 @@ class _GlassContextMenuState extends State<GlassContextMenu>
                     left: cardLeft,
                     top: cardTop,
                     width: _menuRect.width,
-                    child: Transform.scale(
-                      scale: cardScale,
-                      alignment: Alignment.topLeft,
-                      child: actionCard,
+                    child: IgnorePointer(
+                      ignoring: _morph.isClosing,
+                      child: Transform.scale(
+                        scale: cardScale,
+                        alignment: Alignment.topLeft,
+                        child: actionCard,
+                      ),
                     ),
                   ),
               ],

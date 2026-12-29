@@ -267,77 +267,82 @@ class GlassMorphOverlayFrame extends StatelessWidget {
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): onDismiss},
       child: Focus(
         autofocus: true,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (showDismissBarrier)
-              Positioned.fill(child: ColoredBox(color: barrierColor)),
-            AnimatedBuilder(
-              animation: morphController,
-              builder: (context, _) {
-                final safeTargetW = math.max(8.0, targetRect.width);
-                final safeTargetH = math.max(8.0, targetRect.height);
-                final effectiveMaxH = math.max(
-                  safeTargetH,
-                  contentMaxHeight ?? safeTargetH,
-                );
+        child: AnimatedBuilder(
+          animation: morphController,
+          builder: (context, _) {
+            final activeBarrier =
+                showDismissBarrier && !morphController.isClosing;
+            final safeTargetW = math.max(8.0, targetRect.width);
+            final safeTargetH = math.max(8.0, targetRect.height);
+            final effectiveMaxH = math.max(
+              safeTargetH,
+              contentMaxHeight ?? safeTargetH,
+            );
 
-                if (inPlace) {
-                  return _InPlaceMorphPlatter(
-                    morphController: morphController,
-                    effectiveTriggerRect: effectiveTriggerRect,
-                    triggerRadius: triggerRadius,
-                    targetRect: targetRect,
-                    safeTargetW: safeTargetW,
-                    safeTargetH: safeTargetH,
-                    effectiveMaxH: effectiveMaxH,
-                    targetBorderRadius: targetBorderRadius,
-                    spec: spec,
-                    role: role,
-                    baseTextStyle: baseTextStyle,
-                    reduceTransparency: reduceTransparency,
-                    showDismissBarrier: showDismissBarrier,
-                    onDismiss: onDismiss,
-                    triggerIcon: triggerIcon,
-                    triggerPlaceholder: triggerPlaceholder,
-                    semanticLabel: semanticLabel,
-                    contentClipBehavior: contentClipBehavior,
-                    fitContentHeight: fitContentHeight,
-                    child: child,
-                  );
-                }
+            final Widget platter;
+            if (inPlace) {
+              platter = _InPlaceMorphPlatter(
+                morphController: morphController,
+                effectiveTriggerRect: effectiveTriggerRect,
+                triggerRadius: triggerRadius,
+                targetRect: targetRect,
+                safeTargetW: safeTargetW,
+                safeTargetH: safeTargetH,
+                effectiveMaxH: effectiveMaxH,
+                targetBorderRadius: targetBorderRadius,
+                spec: spec,
+                role: role,
+                baseTextStyle: baseTextStyle,
+                reduceTransparency: reduceTransparency,
+                showDismissBarrier: activeBarrier,
+                onDismiss: onDismiss,
+                triggerIcon: triggerIcon,
+                triggerPlaceholder: triggerPlaceholder,
+                semanticLabel: semanticLabel,
+                contentClipBehavior: contentClipBehavior,
+                fitContentHeight: fitContentHeight,
+                child: child,
+              );
+            } else {
+              final state = morphController.computeState(
+                finalDx: finalDx,
+                finalDy: finalDy,
+                scaleDelta: scaleDelta,
+              );
 
-                final state = morphController.computeState(
-                  finalDx: finalDx,
-                  finalDy: finalDy,
-                  scaleDelta: scaleDelta,
-                );
+              platter = _DetachedMetaballPlatter(
+                morphController: morphController,
+                state: state,
+                effectiveTriggerRect: effectiveTriggerRect,
+                triggerRadius: triggerRadius,
+                targetRect: targetRect,
+                safeTargetW: safeTargetW,
+                safeTargetH: safeTargetH,
+                effectiveMaxH: effectiveMaxH,
+                targetBorderRadius: targetBorderRadius,
+                spec: spec,
+                role: role,
+                baseTextStyle: baseTextStyle,
+                reduceTransparency: reduceTransparency,
+                morphFromZero: morphFromZero,
+                showDismissBarrier: activeBarrier,
+                onDismiss: onDismiss,
+                semanticLabel: semanticLabel,
+                contentClipBehavior: contentClipBehavior,
+                fitContentHeight: fitContentHeight,
+                child: child,
+              );
+            }
 
-                return _DetachedMetaballPlatter(
-                  morphController: morphController,
-                  state: state,
-                  effectiveTriggerRect: effectiveTriggerRect,
-                  triggerRadius: triggerRadius,
-                  targetRect: targetRect,
-                  safeTargetW: safeTargetW,
-                  safeTargetH: safeTargetH,
-                  effectiveMaxH: effectiveMaxH,
-                  targetBorderRadius: targetBorderRadius,
-                  spec: spec,
-                  role: role,
-                  baseTextStyle: baseTextStyle,
-                  reduceTransparency: reduceTransparency,
-                  morphFromZero: morphFromZero,
-                  showDismissBarrier: showDismissBarrier,
-                  onDismiss: onDismiss,
-                  semanticLabel: semanticLabel,
-                  contentClipBehavior: contentClipBehavior,
-                  fitContentHeight: fitContentHeight,
-                  child: child,
-                );
-              },
-            ),
-          ],
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                if (activeBarrier)
+                  Positioned.fill(child: ColoredBox(color: barrierColor)),
+                platter,
+              ],
+            );
+          },
         ),
       ),
     );
@@ -456,9 +461,7 @@ class _InPlaceMorphPlatter extends StatelessWidget {
       child: child,
     );
 
-    final Widget? morphStartWidget =
-        triggerPlaceholder ??
-        (triggerIcon != null ? Center(child: triggerIcon) : null);
+    final Widget? morphStartWidget = triggerPlaceholder ?? triggerIcon;
     final Widget platterBody = (morphStartWidget != null && iconOpacity > 0.01)
         ? Stack(
             fit: StackFit.expand,
@@ -475,7 +478,10 @@ class _InPlaceMorphPlatter extends StatelessWidget {
                     opacity: iconOpacity,
                     child: Transform.scale(
                       scale: iconScale,
-                      child: morphStartWidget,
+                      child: DefaultTextStyle(
+                        style: baseTextStyle,
+                        child: Center(child: morphStartWidget),
+                      ),
                     ),
                   ),
                 ),
@@ -488,7 +494,7 @@ class _InPlaceMorphPlatter extends StatelessWidget {
       fit: StackFit.expand,
       clipBehavior: Clip.none,
       children: [
-        if (showDismissBarrier)
+        if (showDismissBarrier && !morphController.isClosing)
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -501,14 +507,17 @@ class _InPlaceMorphPlatter extends StatelessWidget {
           top: platterRect.top,
           width: platterRect.width,
           height: platterRect.height,
-          child: _MorphPlatterSurface(
-            shape: LiquidRoundedSuperellipse(borderRadius: platterRadius),
-            spec: spec,
-            reduceTransparency: reduceTransparency,
-            opacity: reduceTransparency ? tUnit : 1.0,
-            semanticLabel: semanticLabel,
-            contentClipBehavior: contentClipBehavior,
-            child: platterBody,
+          child: IgnorePointer(
+            ignoring: morphController.isClosing,
+            child: _MorphPlatterSurface(
+              shape: LiquidRoundedSuperellipse(borderRadius: platterRadius),
+              spec: spec,
+              reduceTransparency: reduceTransparency,
+              opacity: reduceTransparency ? tUnit : 1.0,
+              semanticLabel: semanticLabel,
+              contentClipBehavior: contentClipBehavior,
+              child: platterBody,
+            ),
           ),
         ),
       ],
@@ -656,7 +665,7 @@ class _DetachedMetaballPlatter extends StatelessWidget {
         fit: StackFit.expand,
         clipBehavior: Clip.none,
         children: [
-          if (showDismissBarrier)
+          if (showDismissBarrier && !morphController.isClosing)
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -670,14 +679,17 @@ class _DetachedMetaballPlatter extends StatelessWidget {
               top: platterRect.top,
               width: platterRect.width,
               height: platterRect.height,
-              child: _MorphPlatterSurface(
-                shape: platterShape,
-                spec: spec,
-                reduceTransparency: true,
-                opacity: platterVis,
-                semanticLabel: semanticLabel,
-                contentClipBehavior: contentClipBehavior,
-                child: innerContent,
+              child: IgnorePointer(
+                ignoring: morphController.isClosing,
+                child: _MorphPlatterSurface(
+                  shape: platterShape,
+                  spec: spec,
+                  reduceTransparency: true,
+                  opacity: platterVis,
+                  semanticLabel: semanticLabel,
+                  contentClipBehavior: contentClipBehavior,
+                  child: innerContent,
+                ),
               ),
             ),
         ],
@@ -697,7 +709,7 @@ class _DetachedMetaballPlatter extends StatelessWidget {
           fit: StackFit.expand,
           clipBehavior: Clip.none,
           children: [
-            if (showDismissBarrier)
+            if (showDismissBarrier && !morphController.isClosing)
               Positioned.fill(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -730,14 +742,17 @@ class _DetachedMetaballPlatter extends StatelessWidget {
                 top: platterRect.top,
                 width: platterRect.width,
                 height: platterRect.height,
-                child: _MorphPlatterSurface(
-                  shape: platterShape,
-                  spec: spec,
-                  reduceTransparency: false,
-                  opacity: platterVis,
-                  semanticLabel: semanticLabel,
-                  contentClipBehavior: contentClipBehavior,
-                  child: innerContent,
+                child: IgnorePointer(
+                  ignoring: morphController.isClosing,
+                  child: _MorphPlatterSurface(
+                    shape: platterShape,
+                    spec: spec,
+                    reduceTransparency: false,
+                    opacity: platterVis,
+                    semanticLabel: semanticLabel,
+                    contentClipBehavior: contentClipBehavior,
+                    child: innerContent,
+                  ),
                 ),
               ),
           ],

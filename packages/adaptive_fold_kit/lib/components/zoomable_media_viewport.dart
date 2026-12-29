@@ -185,6 +185,7 @@ class _ZoomableMediaViewportState extends State<ZoomableMediaViewport>
   Offset _doubleTapFocalPoint = Offset.zero;
   double _lastPanZoomScale = 1.0;
 
+  final Set<int> _activeTouchPointers = <int>{};
   bool _isGestureActive = false;
   bool _isTrackpadPinching = false;
   bool _isDismissDragging = false;
@@ -242,6 +243,7 @@ class _ZoomableMediaViewportState extends State<ZoomableMediaViewport>
 
   @override
   void dispose() {
+    _activeTouchPointers.clear();
     _springController
       ..removeListener(_onSpringTick)
       ..removeStatusListener(_onSpringStatus)
@@ -554,6 +556,20 @@ class _ZoomableMediaViewportState extends State<ZoomableMediaViewport>
     });
   }
 
+  void _handlePointerDown(PointerDownEvent event) {
+    if (event.kind == PointerDeviceKind.touch) {
+      _activeTouchPointers.add(event.pointer);
+    }
+  }
+
+  void _handlePointerUp(PointerUpEvent event) {
+    _activeTouchPointers.remove(event.pointer);
+  }
+
+  void _handlePointerCancel(PointerCancelEvent event) {
+    _activeTouchPointers.remove(event.pointer);
+  }
+
   bool _shouldHandleDoubleTapPointer(PointerDownEvent event) {
     final filter = widget.shouldHandleDoubleTap;
     if (filter == null) return true;
@@ -595,10 +611,17 @@ class _ZoomableMediaViewportState extends State<ZoomableMediaViewport>
             },
           ),
       if (widget.enableVerticalDismiss && !_isZoomed)
-        VerticalDragGestureRecognizer:
-            GestureRecognizerFactoryWithHandlers<VerticalDragGestureRecognizer>(
-              () => VerticalDragGestureRecognizer(debugOwner: this),
-              (VerticalDragGestureRecognizer instance) {
+        _SinglePointerVerticalDragGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<
+              _SinglePointerVerticalDragGestureRecognizer
+            >(
+              () => _SinglePointerVerticalDragGestureRecognizer(
+                activeTouchPointerCount: () => _activeTouchPointers.length,
+                debugOwner: this,
+              ),
+              (_SinglePointerVerticalDragGestureRecognizer instance) {
+                instance.activeTouchPointerCount = () =>
+                    _activeTouchPointers.length;
                 instance
                   ..onStart = (_) {
                     _isDismissDragging = true;
@@ -628,15 +651,18 @@ class _ZoomableMediaViewportState extends State<ZoomableMediaViewport>
           constraints.hasBoundedHeight ? constraints.maxHeight : 0.0,
         );
         _viewportSize = nextSize;
-        return Listener(
-          behavior: HitTestBehavior.translucent,
-          onPointerSignal: _handlePointerSignal,
-          onPointerPanZoomStart: _handlePanZoomStart,
-          onPointerPanZoomUpdate: _handlePanZoomUpdate,
-          onPointerPanZoomEnd: _handlePanZoomEnd,
-          child: RawGestureDetector(
+        return RawGestureDetector(
+          behavior: HitTestBehavior.opaque,
+          gestures: gestures,
+          child: Listener(
             behavior: HitTestBehavior.opaque,
-            gestures: gestures,
+            onPointerDown: _handlePointerDown,
+            onPointerUp: _handlePointerUp,
+            onPointerCancel: _handlePointerCancel,
+            onPointerSignal: _handlePointerSignal,
+            onPointerPanZoomStart: _handlePanZoomStart,
+            onPointerPanZoomUpdate: _handlePanZoomUpdate,
+            onPointerPanZoomEnd: _handlePanZoomEnd,
             child: ClipRect(
               clipBehavior: widget.clipBehavior,
               child: ValueListenableBuilder<Matrix4>(
@@ -668,10 +694,46 @@ class _ViewportScaleGestureRecognizer extends ScaleGestureRecognizer {
   bool isPointerPanZoomAllowed(PointerPanZoomStartEvent event) => false;
 
   @override
+  void handleEvent(PointerEvent event) {
+    super.handleEvent(event);
+    if (pointerCount >= 2) {
+      resolve(GestureDisposition.accepted);
+    }
+  }
+
+  @override
   void resolve(GestureDisposition disposition) {
     if (disposition == GestureDisposition.accepted &&
         !isPanEnabled() &&
         pointerCount < 2) {
+      super.resolve(GestureDisposition.rejected);
+      return;
+    }
+    super.resolve(disposition);
+  }
+}
+
+class _SinglePointerVerticalDragGestureRecognizer
+    extends VerticalDragGestureRecognizer {
+  _SinglePointerVerticalDragGestureRecognizer({
+    required this.activeTouchPointerCount,
+    super.debugOwner,
+  });
+
+  int Function() activeTouchPointerCount;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) {
+    if (activeTouchPointerCount() >= 2) {
+      return false;
+    }
+    return super.isPointerAllowed(event);
+  }
+
+  @override
+  void resolve(GestureDisposition disposition) {
+    if (disposition == GestureDisposition.accepted &&
+        activeTouchPointerCount() >= 2) {
       super.resolve(GestureDisposition.rejected);
       return;
     }

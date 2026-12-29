@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../test_harness.dart';
 
@@ -629,6 +630,202 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Choice'), findsNothing);
         expect(focusNode.hasFocus, isTrue);
+      },
+    );
+
+    testWidgets(
+      'GlassMenuItem pushing an opaque MaterialPageRoute leaves no zombie overlay (standalone and hosted)',
+      (tester) async {
+        for (final hosted in [false, true]) {
+          var routeTaps = 0;
+          await tester.pumpWidget(
+            GlassTheme(
+              data: const GlassThemeData(
+                profile: GlassOpticalProfile.clear,
+                feedback: NoopGlassFeedback(),
+              ),
+              child: MaterialApp(
+                theme: ThemeData.dark(),
+                home: Scaffold(
+                  body: Builder(
+                    builder: (hostCtx) {
+                      final menu = GlassMenu(
+                        inPlaceMorph: true,
+                        triggerBuilder: (_, toggle) =>
+                            GlassButton(label: 'More Menu', onTap: toggle),
+                        items: [
+                          GlassMenuItem(
+                            title: 'Open Page',
+                            onTap: () {
+                              Navigator.of(hostCtx).push(
+                                MaterialPageRoute<void>(
+                                  builder: (routeCtx) => Scaffold(
+                                    body: Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          ElevatedButton(
+                                            onPressed: () => routeTaps++,
+                                            child: const Text('Page Button'),
+                                          ),
+                                          ElevatedButton(
+                                            onPressed: () =>
+                                                Navigator.of(routeCtx).pop(),
+                                            child: const Text('Back'),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      );
+                      return Align(
+                        alignment: Alignment.topLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: hosted
+                              ? GlassMorphPillHost(child: menu)
+                              : menu,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          await tester.tap(find.text('More Menu'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Open Page'));
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('Page Button'));
+          await tester.pump();
+          expect(routeTaps, 1);
+
+          await tester.tap(find.text('Back'));
+          await tester.pumpAndSettle();
+          expect(find.text('More Menu'), findsOneWidget);
+          expect(find.text('Open Page'), findsNothing);
+
+          // Re-open menu after popping back to confirm overlay state is clean.
+          await tester.tap(find.text('More Menu'));
+          await tester.pumpAndSettle();
+          expect(find.text('Open Page'), findsOneWidget);
+          await tester.tapAt(const Offset(10, 10));
+          await tester.pumpAndSettle();
+          expect(find.text('Open Page'), findsNothing);
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+
+    testWidgets(
+      'disabling TickerMode while dragging across a GlassMenuItem throws no build-phase exception',
+      (tester) async {
+        final tickersEnabled = ValueNotifier<bool>(true);
+        addTearDown(tickersEnabled.dispose);
+
+        await tester.pumpWidget(
+          wrapApp(
+            ValueListenableBuilder<bool>(
+              valueListenable: tickersEnabled,
+              builder: (_, enabled, _) => TickerMode(
+                enabled: enabled,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 40, top: 80),
+                    child: GlassMenu(
+                      menuWidth: 220,
+                      menuAlignment: GlassMenuAlignment.bottomLeft,
+                      triggerBuilder: (_, toggle) => GlassButton(
+                        label: 'Drag Menu',
+                        height: 44,
+                        onTap: toggle,
+                      ),
+                      items: [
+                        GlassMenuItem(title: 'First', onTap: () {}),
+                        GlassMenuItem(title: 'Second', onTap: () {}),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('Drag Menu')),
+        );
+        await tester.pump(const Duration(milliseconds: 220));
+        await tester.pumpAndSettle();
+
+        await gesture.moveTo(tester.getCenter(find.text('Second')));
+        await tester.pump();
+
+        tickersEnabled.value = false;
+        await tester.pumpAndSettle();
+        expect(find.text('Second'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'disabling TickerMode mid-morph with a keyed standalone trigger avoids duplicate-key crash',
+      (tester) async {
+        final triggerContentKey = GlobalKey();
+        final tickersEnabled = ValueNotifier<bool>(true);
+        addTearDown(tickersEnabled.dispose);
+
+        await tester.pumpWidget(
+          wrapApp(
+            ValueListenableBuilder<bool>(
+              valueListenable: tickersEnabled,
+              builder: (_, enabled, _) => TickerMode(
+                enabled: enabled,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 24, left: 24),
+                    child: GlassMenu(
+                      inPlaceMorph: true,
+                      menuWidth: 220,
+                      triggerBuilder: (_, toggle) => GlassButton.custom(
+                        height: 44,
+                        onTap: toggle,
+                        child: Text(
+                          'Keyed Menu Trigger',
+                          key: triggerContentKey,
+                        ),
+                      ),
+                      items: [GlassMenuItem(title: 'Entry', onTap: () {})],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Keyed Menu Trigger'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 24));
+
+        tickersEnabled.value = false;
+        await tester.pumpAndSettle();
+        expect(find.text('Entry'), findsNothing);
+        expect(find.byKey(triggerContentKey), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
 
