@@ -168,8 +168,21 @@ void main() {
     );
 
     testWidgets(
-      'uses calibrated translucent selection platter without shadows and primary unselected labels',
+      'uses exact Apple _UITabSelectionView backdrop blur and matrix without softLight or shadows',
       (tester) async {
+        const expectedDarkMatrix = <double>[
+          1.12980, -0.23610, -0.02370, 0.0, -0.07000 * 255.0, //
+          -0.07010, 0.96400, -0.02380, 0.0, -0.07000 * 255.0, //
+          -0.07020, -0.23600, 1.17620, 0.0, -0.07000 * 255.0, //
+          0.0, 0.0, 0.0, 1.0, 0.0, //
+        ];
+        const expectedLightMatrix = <double>[
+          1.18510, -0.05020, -0.00500, 0.0, -0.20000 * 255.0, //
+          -0.01490, 1.14990, -0.00510, 0.0, -0.20000 * 255.0, //
+          -0.01490, -0.05000, 1.19490, 0.0, -0.20000 * 255.0, //
+          0.0, 0.0, 0.0, 1.0, 0.0, //
+        ];
+
         for (final brightness in [Brightness.light, Brightness.dark]) {
           await tester.pumpWidget(
             wrapCupertinoApp(
@@ -188,15 +201,13 @@ void main() {
           final thumb = tester.widget<GlassLensThumb>(
             find.byType(GlassLensThumb),
           );
+          expect(thumb.restingBlendMode, isNull);
+          expect(thumb.restingBackdropBlurSigma, 2.0);
           expect(
-            thumb.restingColor,
+            thumb.restingBackdropMatrix,
             brightness == Brightness.dark
-                ? const Color(0xE6101010)
-                : const Color(0x14000000),
-          );
-          expect(
-            thumb.restingBlendMode,
-            brightness == Brightness.dark ? BlendMode.softLight : null,
+                ? expectedDarkMatrix
+                : expectedLightMatrix,
           );
           expect(thumb.restingShadows, isEmpty);
 
@@ -1513,8 +1524,40 @@ void main() {
                 layer.backdropKey == null &&
                 layer.filter is ColorFilter,
           ),
-          hasLength(2),
+          hasLength(6),
         );
+        expect(
+          tester.layers.whereType<BackdropFilterLayer>().where(
+            (layer) =>
+                layer.runtimeType == BackdropFilterLayer &&
+                layer.backdropKey == null,
+          ),
+          hasLength(7),
+        );
+        expect(
+          find.ancestor(
+            of: find.byIcon(CupertinoIcons.book),
+            matching: find.byType(GlassVibrantTint),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.ancestor(
+            of: find.text('Library'),
+            matching: find.byType(GlassVibrantTint),
+          ),
+          findsOneWidget,
+        );
+        final darkUnselectedLabel = tester.widget<Text>(find.text('Library'));
+        expect(darkUnselectedLabel.style?.color, GlassColors.dark.labelPrimary);
+        expect(darkUnselectedLabel.style?.shadows, isNull);
+        final darkUnselectedTint = tester.widget<GlassVibrantTint>(
+          find.ancestor(
+            of: find.text('Library'),
+            matching: find.byType(GlassVibrantTint),
+          ),
+        );
+        expect(darkUnselectedTint.color, CupertinoColors.white);
 
         await pumpTabBar(brightness: Brightness.dark, minimized: true);
         await tester.pumpAndSettle();
@@ -1569,6 +1612,13 @@ void main() {
         final lightLabel = tester.widget<Text>(find.text('Home')).style!;
         expect(lightIcon.shadows, isNull);
         expect(lightLabel.shadows, isNull);
+        final lightUnselectedTint = tester.widget<GlassVibrantTint>(
+          find.ancestor(
+            of: find.text('Library'),
+            matching: find.byType(GlassVibrantTint),
+          ),
+        );
+        expect(lightUnselectedTint.color, CupertinoColors.black);
 
         await pumpTabBar(brightness: Brightness.dark, reduceTransparency: true);
         await tester.pumpAndSettle();
@@ -1582,6 +1632,34 @@ void main() {
         expect(opaqueDarkLabel.color, GlassColors.dark.accent);
         expect(opaqueDarkLabel.shadows, isNull);
         expect(opaqueThumb.restingBlendMode, isNull);
+        expect(opaqueThumb.restingBackdropMatrix, isNull);
+        expect(opaqueThumb.restingBackdropBlurSigma, 0.0);
+        expect(tester.layers.whereType<BackdropFilterLayer>(), isEmpty);
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            Center(
+              child: SizedBox(
+                width: 360,
+                child: GlassTabBar(
+                  items: _items,
+                  selectedIndex: 0,
+                  surfaceStyle: GlassSurfaceStyle.solid,
+                  onSelected: (_) {},
+                ),
+              ),
+            ),
+            rootBrightness: Brightness.dark,
+            theme: const GlassThemeData(brightness: Brightness.dark),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final solidThumb = tester.widget<GlassLensThumb>(
+          find.byType(GlassLensThumb),
+        );
+        expect(solidThumb.restingBlendMode, isNull);
+        expect(solidThumb.restingBackdropMatrix, isNull);
+        expect(solidThumb.restingBackdropBlurSigma, 0.0);
         expect(tester.layers.whereType<BackdropFilterLayer>(), isEmpty);
 
         await tester.pumpWidget(
@@ -1601,12 +1679,12 @@ void main() {
             theme: const GlassThemeData(brightness: Brightness.dark),
           ),
         );
-        expect(
-          tester
-              .widget<GlassLensThumb>(find.byType(GlassLensThumb))
-              .restingBlendMode,
-          isNull,
+        final customThumb = tester.widget<GlassLensThumb>(
+          find.byType(GlassLensThumb),
         );
+        expect(customThumb.restingBlendMode, isNull);
+        expect(customThumb.restingBackdropMatrix, isNull);
+        expect(customThumb.restingBackdropBlurSigma, 0.0);
       },
     );
   });

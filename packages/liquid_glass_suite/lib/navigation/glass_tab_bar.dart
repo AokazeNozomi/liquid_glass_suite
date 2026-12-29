@@ -599,8 +599,11 @@ class _GlassTabBarState extends State<GlassTabBar>
   Widget _buildTabCapsule({
     required double? explicitWidth,
     required bool isRtl,
+    required bool isDark,
+    required bool isLiveGlass,
     required Color restingFill,
-    required BlendMode? restingBlendMode,
+    required List<double>? restingBackdropMatrix,
+    required double restingBackdropBlurSigma,
     required Color activeColor,
     required Color inactiveColor,
     required Color badgeColor,
@@ -719,7 +722,8 @@ class _GlassTabBarState extends State<GlassTabBar>
                               borderRadius: innerRadius,
                             ),
                             restingColor: restingFill,
-                            restingBlendMode: restingBlendMode,
+                            restingBackdropMatrix: restingBackdropMatrix,
+                            restingBackdropBlurSigma: restingBackdropBlurSigma,
                             restingMinOpacity: 0.14,
                             restingShadows: const [],
                             scaleX: activeTransform ? scale + squash : 1.0,
@@ -739,6 +743,8 @@ class _GlassTabBarState extends State<GlassTabBar>
                                   child: _TabButton(
                                     item: widget.items[i],
                                     isSelected: i == activeIdx,
+                                    isDark: isDark,
+                                    isLiveGlass: isLiveGlass,
                                     color: i == activeIdx
                                         ? activeColor
                                         : inactiveColor,
@@ -781,6 +787,7 @@ class _GlassTabBarState extends State<GlassTabBar>
     required double radius,
     required Color iconColor,
     required bool useVibrantAccent,
+    required bool isLiveGlass,
     required String semanticLabel,
     required VoidCallback onTap,
     required bool grouped,
@@ -811,7 +818,11 @@ class _GlassTabBarState extends State<GlassTabBar>
             onTap: onTap,
             child: Center(
               child: useVibrantAccent
-                  ? GlassVibrantTint(color: iconColor, child: iconWidget)
+                  ? GlassVibrantTint(
+                      color: iconColor,
+                      enabled: isLiveGlass,
+                      child: iconWidget,
+                    )
                   : iconWidget,
             ),
           ),
@@ -909,14 +920,22 @@ class _GlassTabBarState extends State<GlassTabBar>
         ? 0.0
         : (radius - widget.padding.top).clamp(0.0, radius);
 
-    final useDarkSoftLightPill =
-        widget.selectedColor == null && !reduceTransparency && isDark;
+    final effectiveStyle =
+        widget.surfaceStyle ?? InheritedGlassSurfaceStyle.of(context);
+    final isLiveGlass =
+        effectiveStyle == GlassSurfaceStyle.glass && !reduceTransparency;
+    final useBackdropPill = widget.selectedColor == null && isLiveGlass;
+    final restingBackdropMatrix = useBackdropPill
+        ? (isDark
+              ? GlassLensThumb.ios27TabSelectionDarkMatrix
+              : GlassLensThumb.ios27TabSelectionLightMatrix)
+        : null;
+    final restingBackdropBlurSigma = useBackdropPill ? 2.0 : 0.0;
     final restingFill =
         widget.selectedColor ??
         (reduceTransparency
             ? (isDark ? const Color(0xFF3A3A3C) : const Color(0xFFE5E5EA))
-            : (isDark ? const Color(0xE6101010) : const Color(0x14000000)));
-    final restingBlendMode = useDarkSoftLightPill ? BlendMode.softLight : null;
+            : (isDark ? const Color(0x22FFFFFF) : const Color(0x14000000)));
     final activeColor = colors.accent;
     final inactiveColor = colors.labelPrimary;
     final trailingAction = widget.trailingAction;
@@ -931,8 +950,11 @@ class _GlassTabBarState extends State<GlassTabBar>
       final capsule = _buildTabCapsule(
         explicitWidth: null,
         isRtl: isRtl,
+        isDark: isDark,
+        isLiveGlass: isLiveGlass,
         restingFill: restingFill,
-        restingBlendMode: restingBlendMode,
+        restingBackdropMatrix: restingBackdropMatrix,
+        restingBackdropBlurSigma: restingBackdropBlurSigma,
         activeColor: activeColor,
         inactiveColor: inactiveColor,
         badgeColor: colors.destructive,
@@ -1019,6 +1041,7 @@ class _GlassTabBarState extends State<GlassTabBar>
                       radius: math.min(radius, tabHeight / 2),
                       iconColor: isSearchReturn ? inactiveColor : activeColor,
                       useVibrantAccent: !isSearchReturn,
+                      isLiveGlass: isLiveGlass,
                       semanticLabel: isSearchReturn
                           ? 'Close search'
                           : 'Expand tabs (${activeItem.label})',
@@ -1030,8 +1053,11 @@ class _GlassTabBarState extends State<GlassTabBar>
                   : _buildTabCapsule(
                       explicitWidth: tabW,
                       isRtl: isRtl,
+                      isDark: isDark,
+                      isLiveGlass: isLiveGlass,
                       restingFill: restingFill,
-                      restingBlendMode: restingBlendMode,
+                      restingBackdropMatrix: restingBackdropMatrix,
+                      restingBackdropBlurSigma: restingBackdropBlurSigma,
                       activeColor: activeColor,
                       inactiveColor: inactiveColor,
                       badgeColor: colors.destructive,
@@ -1081,6 +1107,7 @@ class _GlassTabBarState extends State<GlassTabBar>
                     radius: math.min(radius, tabHeight / 2),
                     iconColor: activeColor,
                     useVibrantAccent: true,
+                    isLiveGlass: isLiveGlass,
                     semanticLabel: 'Expand tabs (${activeItem.label})',
                     onTap: _expandFromMinimizedPill,
                     grouped: false,
@@ -1088,8 +1115,11 @@ class _GlassTabBarState extends State<GlassTabBar>
                 : _buildTabCapsule(
                     explicitWidth: null,
                     isRtl: isRtl,
+                    isDark: isDark,
+                    isLiveGlass: isLiveGlass,
                     restingFill: restingFill,
-                    restingBlendMode: restingBlendMode,
+                    restingBackdropMatrix: restingBackdropMatrix,
+                    restingBackdropBlurSigma: restingBackdropBlurSigma,
                     activeColor: activeColor,
                     inactiveColor: inactiveColor,
                     badgeColor: colors.destructive,
@@ -1214,6 +1244,8 @@ class _TabButton extends StatelessWidget {
   const _TabButton({
     required this.item,
     required this.isSelected,
+    required this.isDark,
+    required this.isLiveGlass,
     required this.color,
     required this.badgeColor,
     required this.onTap,
@@ -1221,6 +1253,8 @@ class _TabButton extends StatelessWidget {
 
   final GlassTabItem item;
   final bool isSelected;
+  final bool isDark;
+  final bool isLiveGlass;
   final Color color;
   final Color badgeColor;
   final VoidCallback onTap;
@@ -1234,6 +1268,15 @@ class _TabButton extends StatelessWidget {
     final fullLabel = hasBadge
         ? '$semanticBase, $badgeText unread'
         : semanticBase;
+
+    // Pass pure white/black for unselected live-glass tabs so GlassVibrantTint
+    // selects Apple's exact monochrome branch (0.3125 / +0.9375 Dark,
+    // 0.3125 / -0.2500 Light), matching UITabBar ContentView.
+    final vibrantColor = isSelected
+        ? color
+        : (isLiveGlass
+              ? (isDark ? CupertinoColors.white : CupertinoColors.black)
+              : color);
 
     final iconGlyph = IconTheme.merge(
       data: IconThemeData(size: 22, color: color),
@@ -1268,9 +1311,11 @@ class _TabButton extends StatelessWidget {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  isSelected
-                      ? GlassVibrantTint(color: color, child: iconGlyph)
-                      : iconGlyph,
+                  GlassVibrantTint(
+                    color: vibrantColor,
+                    enabled: isLiveGlass,
+                    child: iconGlyph,
+                  ),
                   if (hasBadge)
                     PositionedDirectional(
                       top: -4,
@@ -1302,9 +1347,11 @@ class _TabButton extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 2),
-              isSelected
-                  ? GlassVibrantTint(color: color, child: labelText)
-                  : labelText,
+              GlassVibrantTint(
+                color: vibrantColor,
+                enabled: isLiveGlass,
+                child: labelText,
+              ),
             ],
           ),
         ),

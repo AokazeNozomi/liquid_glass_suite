@@ -184,6 +184,12 @@ class _GlassSidebarState<T> extends State<GlassSidebar<T>> {
   @override
   Widget build(BuildContext context) {
     final colors = GlassTheme.colorsOf(context);
+    final isDark = GlassTheme.brightnessOf(context) == Brightness.dark;
+    final effectiveStyle =
+        widget.surfaceStyle ?? InheritedGlassSurfaceStyle.of(context);
+    final reduceTransparency = GlassTheme.reduceTransparencyOf(context);
+    final isLiveGlass =
+        effectiveStyle == GlassSurfaceStyle.glass && !reduceTransparency;
     final highContrast = GlassTheme.highContrastOf(context);
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     final reduceMotion = GlassTheme.reduceMotionOf(context);
@@ -202,6 +208,7 @@ class _GlassSidebarState<T> extends State<GlassSidebar<T>> {
             selectedValue: widget.selectedValue,
             isExpanded: _isSectionExpanded(i),
             isRtl: isRtl,
+            isLiveGlass: isLiveGlass,
             colors: colors,
             highContrast: highContrast,
             animationDuration: duration,
@@ -245,6 +252,9 @@ class _GlassSidebarState<T> extends State<GlassSidebar<T>> {
       width: widget.width,
       role: GlassSurfaceRole.sidebar,
       shape: LiquidRoundedSuperellipse(borderRadius: widget.borderRadius),
+      tintColor: (isDark && isLiveGlass)
+          ? colors.accent.withValues(alpha: 0.03)
+          : null,
       surfaceStyle: widget.surfaceStyle,
       useOwnLayer: widget.useOwnLayer,
       padding: widget.padding,
@@ -276,6 +286,7 @@ class _SidebarSectionView<T> extends StatelessWidget {
     required this.selectedValue,
     required this.isExpanded,
     required this.isRtl,
+    required this.isLiveGlass,
     required this.colors,
     required this.highContrast,
     required this.animationDuration,
@@ -287,6 +298,7 @@ class _SidebarSectionView<T> extends StatelessWidget {
   final T? selectedValue;
   final bool isExpanded;
   final bool isRtl;
+  final bool isLiveGlass;
   final GlassColors colors;
   final bool highContrast;
   final Duration animationDuration;
@@ -304,6 +316,7 @@ class _SidebarSectionView<T> extends StatelessWidget {
           _SidebarItemRow<T>(
             item: section.items[i],
             isSelected: section.items[i].value == selectedValue,
+            isLiveGlass: isLiveGlass,
             colors: colors,
             highContrast: highContrast,
             animationDuration: animationDuration,
@@ -495,6 +508,7 @@ class _SidebarItemRow<T> extends StatefulWidget {
   const _SidebarItemRow({
     required this.item,
     required this.isSelected,
+    required this.isLiveGlass,
     required this.colors,
     required this.highContrast,
     required this.animationDuration,
@@ -503,6 +517,7 @@ class _SidebarItemRow<T> extends StatefulWidget {
 
   final GlassSidebarItem<T> item;
   final bool isSelected;
+  final bool isLiveGlass;
   final GlassColors colors;
   final bool highContrast;
   final Duration animationDuration;
@@ -673,6 +688,7 @@ class _SidebarItemRowState<T> extends State<_SidebarItemRow<T>> {
                 child: GlassVibrantTint.fill(
                   color: colors.accent,
                   borderRadius: BorderRadius.circular(12),
+                  enabled: widget.isLiveGlass,
                 ),
               ),
               rowContent,

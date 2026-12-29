@@ -492,9 +492,44 @@ void main() {
           profile: GlassOpticalProfile.regular,
           role: GlassSurfaceRole.sidebar,
         );
-        expect(darkSidebarSpec.settings.tintAmount, greaterThanOrEqualTo(0.55));
+        final darkSidebarHighTintSpec = GlassPresets.resolve(
+          brightness: Brightness.dark,
+          profile: GlassOpticalProfile.regular,
+          role: GlassSurfaceRole.sidebar,
+          tintAmount: 0.85,
+        );
+        expect(darkSidebarSpec.settings.tintAmount, 0.0);
+        expect(darkSidebarHighTintSpec.settings.tintAmount, 0.85);
         expect(darkChromeSpec.settings.tintAmount, 0.0);
         expect(lightSidebarSpec.settings.tintAmount, 0.0);
+
+        for (final sidebarSpec in [darkSidebarSpec, lightSidebarSpec]) {
+          expect(sidebarSpec.settings.refractionAmount, 0.0);
+          expect(sidebarSpec.settings.refractionHeight, 0.0);
+          expect(sidebarSpec.settings.bevelShadowStrength, 0.0);
+        }
+
+        final darkSidebarModel =
+            // ignore: experimental_member_use
+            darkSidebarSpec.appearance.colorModel.toJson()
+                as Map<String, Object?>;
+        expect(darkSidebarModel['emissionAlpha'], [0.1, 0.1]);
+        expect(darkSidebarModel['transmittance'], [0.4, 0.2]);
+        expect(darkSidebarModel['luminanceLift'], [0.0, 0.0]);
+        expect(darkSidebarModel['chromaGain'], [0.24, 0.12]);
+
+        final lightSidebarModel =
+            // ignore: experimental_member_use
+            lightSidebarSpec.appearance.colorModel.toJson()
+                as Map<String, Object?>;
+        expect(lightSidebarModel['emissionAlpha'], [0.52, 0.78]);
+        expect(lightSidebarModel['transmittance'], [0.43, 0.22]);
+        expect(lightSidebarModel['luminanceLift'], [0.216, 0.27]);
+        expect(lightSidebarModel['chromaGain'], [0.6, 0.38]);
+
+        // ignore: experimental_member_use
+        expect(darkChromeSpec.appearance.colorModel.toJson(), 'ios27Dark');
+        expect(darkChromeSpec.settings.refractionAmount, greaterThan(0.0));
       },
     );
 

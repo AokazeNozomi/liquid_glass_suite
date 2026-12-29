@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/rendering.dart';
 
@@ -8,11 +10,12 @@ import '../theme/glass_theme.dart';
 ///
 /// On live glass (`enabled && !reduceTransparency && color.a >= 0.999`), the
 /// default constructor samples composited pixels directly beneath [child]
-/// through an **un-grouped** [BackdropFilterLayer] with a fitted 4x5
-/// [ColorFilter.matrix] and clips the result to the child's alpha mask via
-/// [BlendMode.dstIn] (falling back to a [ColorFilterLayer] tinted with [color]
-/// if [child] requires its own compositing layer, so `PaintingContext` never
-/// leaves an unbalanced `saveLayer`).
+/// through an **un-grouped** [BackdropFilterLayer] with the exact 4x5
+/// [ColorFilter.matrix] from Apple's iOS 27.2 `DesignLibrary`
+/// `resolveAdaptiveColor` implementation and clips the result to the child's
+/// alpha mask via [BlendMode.dstIn] (falling back to a [ColorFilterLayer]
+/// tinted with [color] if [child] requires its own compositing layer, so
+/// `PaintingContext` never leaves an unbalanced `saveLayer`).
 ///
 /// Under Reduce Transparency, when [enabled] is `false`, or when [color] is
 /// translucent, the default constructor falls back to [IconTheme.merge] and
@@ -60,74 +63,110 @@ class GlassVibrantTint extends StatelessWidget {
 
   final bool _isFill;
 
-  /// Computes the 4x5 color matrix reproducing Apple iOS 27.2 dark and light
-  /// Liquid Glass vibrancy for [color] and [brightness].
+  /// Computes the exact 4x5 color matrix matching Apple's iOS 27.2
+  /// `DesignLibrary.GlassMaterialProvider.ResolvedStyleProvider.resolveAdaptiveColor`
+  /// `vibrantColorMatrix` implementation for [color] and [brightness].
   @visibleForTesting
   static List<double> colorMatrixFor(Color color, Brightness brightness) {
-    if (brightness == Brightness.dark) {
-      const k = 0.596;
-      final sum = color.r + color.g + color.b;
-      final wR = sum > 0.001 ? k * color.r / sum : 0.0;
-      final wG = sum > 0.001 ? k * color.g / sum : 0.0;
-      final wB = sum > 0.001 ? k * color.b / sum : 0.0;
+    final r = color.r;
+    final g = color.g;
+    final b = color.b;
+    final a = color.a;
+    final maxC = math.max(r, math.max(g, b));
+    final minC = math.min(r, math.min(g, b));
+
+    // Monochrome / achromatic branch (identical in Light and Dark):
+    // white -> diag(0.31250) + 0.93750, black -> diag(0.31250) - 0.25000.
+    if (maxC - minC < 1e-6) {
+      final l = 0.5 * (maxC + minC);
+      final denom = (0.8 + 0.2 * l) * (1.0 - 0.2 * l);
+      final s = 0.25 / denom;
+      final bias = ((0.95 * l - 0.2) / denom) * 255.0;
       return <double>[
-        wR,
-        wG,
-        wB,
-        0,
-        color.r * 255.0,
-        wR,
-        wG,
-        wB,
-        0,
-        color.g * 255.0,
-        wR,
-        wG,
-        wB,
-        0,
-        color.b * 255.0,
-        0,
-        0,
-        0,
-        1,
-        0,
+        s,
+        0.0,
+        0.0,
+        0.0,
+        bias,
+        0.0,
+        s,
+        0.0,
+        0.0,
+        bias,
+        0.0,
+        0.0,
+        s,
+        0.0,
+        bias,
+        0.0,
+        0.0,
+        0.0,
+        a,
+        0.0,
       ];
     }
 
-    const k = 0.36;
-    final cr = 1.0 - color.r;
-    final cg = 1.0 - color.g;
-    final cb = 1.0 - color.b;
-    final csum = cr + cg + cb;
-    final effectiveK = csum > 0.001 ? k : 0.0;
-    final wR = csum > 0.001 ? k * cr / csum : 0.0;
-    final wG = csum > 0.001 ? k * cg / csum : 0.0;
-    final wB = csum > 0.001 ? k * cb / csum : 0.0;
-    final sr = 0.5 + 0.5 * color.r;
-    final sg = 0.5 + 0.5 * color.g;
-    final sb = 0.5 + 0.5 * color.b;
-    return <double>[
-      sr * wR,
-      sr * wG,
-      sr * wB,
-      0,
-      (color.r - sr * effectiveK) * 255.0,
-      sg * wR,
-      sg * wG,
-      sg * wB,
-      0,
-      (color.g - sg * effectiveK) * 255.0,
-      sb * wR,
-      sb * wG,
-      sb * wB,
-      0,
-      (color.b - sb * effectiveK) * 255.0,
-      0,
-      0,
-      0,
-      1,
-      0,
-    ];
+    final isDark = brightness == Brightness.dark;
+    final sat = maxC > 0.0 ? (maxC - minC) / maxC : 0.0;
+    final invSat = 1.0 - sat;
+    final grayOffset = isDark ? 0.0 : 0.5;
+    final rgb = <double>[r, g, b];
+
+    final List<double> chroma;
+    if (isDark) {
+      final norm2 = r * r + g * g + b * b;
+      if (norm2 <= 1e-6) {
+        chroma = const <double>[
+          -1.0, 0.0, 0.0, 1.0, //
+          0.0, -1.0, 0.0, 1.0, //
+          0.0, 0.0, -1.0, 1.0, //
+        ];
+      } else {
+        final k = 0.5 / norm2;
+        chroma = <double>[
+          r * k, g * k, b * k, r, //
+          r * k, g * k, b * k, g, //
+          r * k, g * k, b * k, b, //
+        ];
+      }
+    } else {
+      final dr = 1.0 - r;
+      final dg = 1.0 - g;
+      final db = 1.0 - b;
+      final norm2 = dr * dr + dg * dg + db * db;
+      final sumD = dr + dg + db;
+      if (norm2 <= 1e-6) {
+        chroma = const <double>[
+          -1.0, 0.0, 0.0, 1.0, //
+          0.0, -1.0, 0.0, 1.0, //
+          0.0, 0.0, -1.0, 1.0, //
+        ];
+      } else {
+        final inv = 0.3 / norm2;
+        final rsR = (0.5 + 0.5 * r) * inv;
+        final rsG = (0.5 + 0.5 * g) * inv;
+        final rsB = (0.5 + 0.5 * b) * inv;
+        chroma = <double>[
+          dr * rsR, dg * rsR, db * rsR, r - sumD * rsR, //
+          dr * rsG, dg * rsG, db * rsG, g - sumD * rsG, //
+          dr * rsB, dg * rsB, db * rsB, b - sumD * rsB, //
+        ];
+      }
+    }
+
+    final result = List<double>.filled(20, 0.0);
+    for (var row = 0; row < 3; row++) {
+      final dst = row * 5;
+      final src = row * 4;
+      for (var col = 0; col < 3; col++) {
+        final mGray = row == col ? 0.5 : 0.0;
+        result[dst + col] = invSat * mGray + sat * chroma[src + col];
+      }
+      final grayBias = rgb[row] - grayOffset;
+      result[dst + 4] = (invSat * grayBias + sat * chroma[src + 3]) * 255.0;
+    }
+    result[18] = a;
+    return result;
   }
 
   @override
