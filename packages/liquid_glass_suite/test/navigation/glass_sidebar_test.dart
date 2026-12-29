@@ -714,5 +714,73 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'applies Apple 3% accent wash only on dark live glass and emits zero backdrops in solid mode',
+      (tester) async {
+        GlassContainer outerContainer() =>
+            tester.widget<GlassContainer>(find.byType(GlassContainer).first);
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            GlassSidebar<_NavDest>(
+              sections: _sampleSections(),
+              selectedValue: _NavDest.inbox,
+              onSelected: (_) {},
+            ),
+            rootBrightness: Brightness.dark,
+            theme: const GlassThemeData(brightness: Brightness.dark),
+          ),
+        );
+        expect(
+          outerContainer().tintColor,
+          GlassColors.dark.accent.withValues(alpha: 0.03),
+        );
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            GlassSidebar<_NavDest>(
+              sections: _sampleSections(),
+              selectedValue: _NavDest.inbox,
+              onSelected: (_) {},
+            ),
+            rootBrightness: Brightness.light,
+            theme: const GlassThemeData(brightness: Brightness.light),
+          ),
+        );
+        expect(outerContainer().tintColor, isNull);
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            GlassSidebar<_NavDest>(
+              sections: _sampleSections(),
+              selectedValue: _NavDest.inbox,
+              onSelected: (_) {},
+            ),
+            rootBrightness: Brightness.dark,
+            theme: const GlassThemeData(
+              brightness: Brightness.dark,
+              reduceTransparency: true,
+            ),
+          ),
+        );
+        expect(outerContainer().tintColor, isNull);
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            GlassSidebar<_NavDest>(
+              sections: _sampleSections(),
+              selectedValue: _NavDest.inbox,
+              surfaceStyle: GlassSurfaceStyle.solid,
+              onSelected: (_) {},
+            ),
+            rootBrightness: Brightness.dark,
+            theme: const GlassThemeData(brightness: Brightness.dark),
+          ),
+        );
+        expect(outerContainer().tintColor, isNull);
+        expect(tester.layers.whereType<BackdropFilterLayer>(), isEmpty);
+      },
+    );
   });
 }

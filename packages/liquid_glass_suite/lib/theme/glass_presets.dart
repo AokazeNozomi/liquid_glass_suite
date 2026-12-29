@@ -98,6 +98,30 @@ class GlassStyleSpec {
 /// Canonical optical presets backed directly by `liquid_glass_renderer`'s
 /// fitted iOS 27 `regular` and `clear` material curves.
 abstract final class GlassPresets {
+  // Exact iPadOS 27.2 `UIKit.UISDFBackdropView` sidebar glass parameters
+  // extracted from `CAFilter(type=glassBackground)` via live LLDB inspection.
+  static final LiquidGlassColorModel _ios27SidebarDarkModel =
+      // ignore: experimental_member_use
+      LiquidGlassColorModel.fromJson(const <String, Object?>{
+        'preset': 'ios27Dark',
+        'emissionColor': <double>[1.0, 1.0, 1.0],
+        'emissionAlpha': <double>[0.10, 0.10],
+        'transmittance': <double>[0.40, 0.20],
+        'luminanceLift': <double>[0.0, 0.0],
+        'chromaGain': <double>[0.24, 0.12],
+      });
+
+  static final LiquidGlassColorModel _ios27SidebarLightModel =
+      // ignore: experimental_member_use
+      LiquidGlassColorModel.fromJson(const <String, Object?>{
+        'preset': 'ios27Light',
+        'emissionColor': <double>[1.0, 1.0, 1.0],
+        'emissionAlpha': <double>[0.52, 0.78],
+        'transmittance': <double>[0.43, 0.22],
+        'luminanceLift': <double>[0.216, 0.270],
+        'chromaGain': <double>[0.60, 0.38],
+      });
+
   /// Resolves the complete [GlassStyleSpec] for the given [brightness],
   /// optical [profile], surface [role], Clear-to-Tinted [tintAmount], optional
   /// [tintOverride], and [highContrast] preference.
@@ -167,13 +191,29 @@ abstract final class GlassPresets {
             ? _blendOverride(tintOverride, isDark: isDark)
             : const Color(0x00007AFF),
       );
+    } else if (role == GlassSurfaceRole.sidebar) {
+      baseSettings =
+          LiquidGlassSettings.ios27Regular(
+            brightness: brightness,
+            tintAmount: t,
+          ).copyWith(
+            refractionHeight: 0.0,
+            refractionAmount: 0.0,
+            bevelShadowStrength: 0.0,
+          );
+      final sidebarAppearance = LiquidGlassAppearance(
+        colorModel: isDark ? _ios27SidebarDarkModel : _ios27SidebarLightModel,
+        tint: const Color(0x00007AFF),
+      );
+      baseAppearance = tintOverride != null
+          ? sidebarAppearance.copyWith(
+              tint: _blendOverride(tintOverride, isDark: isDark),
+            )
+          : sidebarAppearance;
     } else {
-      final effectiveTintAmount = (isDark && role == GlassSurfaceRole.sidebar)
-          ? math.max(t, 0.55)
-          : t;
       baseSettings = LiquidGlassSettings.ios27Regular(
         brightness: brightness,
-        tintAmount: effectiveTintAmount,
+        tintAmount: t,
       );
       final regularAppearance = LiquidGlassAppearance.ios27Regular(
         brightness: brightness,
