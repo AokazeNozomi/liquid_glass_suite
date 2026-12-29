@@ -16,6 +16,7 @@ class GlassLensThumb extends StatelessWidget {
     required this.lensProgress,
     required this.shape,
     required this.restingColor,
+    this.restingBlendMode,
     this.restingShadows = const [],
     this.restingMinOpacity = 0.10,
     this.scaleX = 1.0,
@@ -31,6 +32,11 @@ class GlassLensThumb extends StatelessWidget {
 
   /// Fill color of the resting pill.
   final Color restingColor;
+
+  /// Optional blend mode used when painting [restingColor] over live glass.
+  ///
+  /// Ignored under Reduce Transparency so opaque fallbacks stay standard.
+  final BlendMode? restingBlendMode;
 
   /// Drop shadow stack painted under the resting pill.
   final List<BoxShadow> restingShadows;
@@ -73,20 +79,35 @@ class GlassLensThumb extends StatelessWidget {
         ? shape.copyWith(side: borderSide)
         : shape;
 
-    Widget thumb = DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: effectiveShape,
-        color: restingColor.withValues(alpha: restingColor.a * alphaFactor),
-        shadows: [
-          for (final shadow in restingShadows)
-            shadow.copyWith(
-              color: shadow.color.withValues(
-                alpha: shadow.color.a * alphaFactor,
-              ),
-            ),
-        ],
-      ),
+    final effectiveFill = restingColor.withValues(
+      alpha: restingColor.a * alphaFactor,
     );
+    Widget thumb;
+    if (restingBlendMode != null && !reduceTransparency) {
+      thumb = CustomPaint(
+        painter: _BlendedThumbPainter(
+          shape: shape,
+          fillColor: effectiveFill,
+          blendMode: restingBlendMode!,
+          borderSide: highContrast ? borderSide : null,
+        ),
+      );
+    } else {
+      thumb = DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: effectiveShape,
+          color: effectiveFill,
+          shadows: [
+            for (final shadow in restingShadows)
+              shadow.copyWith(
+                color: shadow.color.withValues(
+                  alpha: shadow.color.a * alphaFactor,
+                ),
+              ),
+          ],
+        ),
+      );
+    }
 
     if (showGlassLens) {
       final lensSpec = GlassPresets.resolve(
@@ -119,4 +140,49 @@ class GlassLensThumb extends StatelessWidget {
 
     return thumb;
   }
+}
+
+class _BlendedThumbPainter extends CustomPainter {
+  const _BlendedThumbPainter({
+    required this.shape,
+    required this.fillColor,
+    required this.blendMode,
+    this.borderSide,
+  });
+
+  final LiquidShape shape;
+  final Color fillColor;
+  final BlendMode blendMode;
+  final BorderSide? borderSide;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final path = shape.getOuterPath(Offset.zero & size);
+    if (fillColor.a > 0.001) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = fillColor
+          ..blendMode = blendMode,
+      );
+    }
+    final side = borderSide;
+    if (side != null && side.width > 0 && side.style != BorderStyle.none) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = side.width
+          ..color = side.color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BlendedThumbPainter oldDelegate) =>
+      shape != oldDelegate.shape ||
+      fillColor != oldDelegate.fillColor ||
+      blendMode != oldDelegate.blendMode ||
+      borderSide != oldDelegate.borderSide;
 }

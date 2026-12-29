@@ -631,5 +631,61 @@ void main() {
         expect(focusNode.hasFocus, isTrue);
       },
     );
+
+    testWidgets(
+      'standalone selected GlassMenuItem uses accent and dims checkmark when disabled',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            const Column(
+              children: [
+                GlassMenuItem(title: 'Enabled', isSelected: true),
+                GlassMenuItem(
+                  title: 'Disabled',
+                  isSelected: true,
+                  enabled: false,
+                ),
+                GlassMenuItem(
+                  title: 'Disabled Destructive',
+                  isSelected: true,
+                  isDestructive: true,
+                  enabled: false,
+                ),
+              ],
+            ),
+            rootBrightness: Brightness.dark,
+            theme: const GlassThemeData(brightness: Brightness.dark),
+          ),
+        );
+        final icons = tester
+            .widgetList<Icon>(find.byIcon(CupertinoIcons.checkmark_alt))
+            .toList();
+        expect(icons, hasLength(3));
+        expect(
+          find.ancestor(
+            of: find.byWidget(icons[0]),
+            matching: find.byType(GlassVibrantTint),
+          ),
+          findsOneWidget,
+        );
+        expect(icons[1].color, GlassColors.dark.accent.withValues(alpha: 0.42));
+        expect(
+          icons[2].color,
+          GlassColors.dark.destructive.withValues(alpha: 0.42),
+        );
+
+        await tester.pumpWidget(
+          wrapCupertinoApp(
+            const GlassMenuItem(title: 'Enabled', isSelected: true),
+            rootBrightness: Brightness.dark,
+            theme: const GlassThemeData(
+              brightness: Brightness.dark,
+              reduceTransparency: true,
+            ),
+          ),
+        );
+        expect(find.byType(BackdropFilter), findsNothing);
+      },
+    );
   });
 }

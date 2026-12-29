@@ -22,7 +22,17 @@ struct BenchmarkRootView: View {
         switch state.scenario {
         case .tabBar:
             TabBarScenario(backdrop: state.backdrop)
-        default:
+        case .tabBarMinimized:
+            TabBarMinimizedScenario(backdrop: state.backdrop)
+        case .tabBarSearchActive:
+            TabBarSearchActiveScenario(backdrop: state.backdrop)
+        case .tabBarWithAccessory:
+            TabBarWithAccessoryScenario(backdrop: state.backdrop)
+        case .navBarToolbar:
+            NavBarToolbarScenario(backdrop: state.backdrop)
+        case .sidebarSplitView:
+            SidebarSplitViewScenario(backdrop: state.backdrop)
+        case .buttonStyles, .switchOn, .sliderVolume, .contextMenu, .darkGlassOpticsProbe:
             ZStack {
                 BackdropView(backdrop: state.backdrop)
                 switch state.scenario {
@@ -34,7 +44,9 @@ struct BenchmarkRootView: View {
                     SliderVolumeScenario()
                 case .contextMenu:
                     ContextMenuScenario()
-                case .tabBar:
+                case .darkGlassOpticsProbe:
+                    DarkGlassOpticsProbeScenario()
+                case .tabBar, .tabBarMinimized, .tabBarSearchActive, .tabBarWithAccessory, .navBarToolbar, .sidebarSplitView:
                     EmptyView()
                 }
             }
@@ -221,6 +233,253 @@ private struct TabBarScenario: View {
             Tab(value: BenchmarkTab.search, role: .search) {
                 BackdropView(backdrop: backdrop)
             }
+        }
+    }
+}
+
+private struct TabBarMinimizedScenario: View {
+    let backdrop: BenchmarkBackdrop
+    @State private var selectedTab: BenchmarkTab = .home
+
+    var body: some View {
+        TabView(selection: $selectedTab) {
+            Tab("Home", systemImage: "house", value: BenchmarkTab.home) {
+                ZStack {
+                    BackdropView(backdrop: backdrop)
+                    ScrollView {
+                        VStack(spacing: 20) {
+                            ForEach(0..<40, id: \.self) { i in
+                                Color.clear
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 60)
+                                    .contentShape(Rectangle())
+                                    .accessibilityIdentifier("scroll_row_\(i)")
+                            }
+                        }
+                    }
+                }
+            }
+            Tab("Library", systemImage: "book", value: BenchmarkTab.library) {
+                BackdropView(backdrop: backdrop)
+            }
+            Tab("Settings", systemImage: "gearshape", value: BenchmarkTab.settings) {
+                BackdropView(backdrop: backdrop)
+            }
+            Tab(value: BenchmarkTab.search, role: .search) {
+                BackdropView(backdrop: backdrop)
+            }
+        }
+        .tabBarMinimizeBehavior(.onScrollDown)
+    }
+}
+
+private struct TabBarSearchActiveScenario: View {
+    let backdrop: BenchmarkBackdrop
+    @State private var selectedTab: BenchmarkTab = .search
+    @State private var query: String = ""
+
+    var body: some View {
+        TabView(selection: $selectedTab) {
+            Tab("Home", systemImage: "house", value: BenchmarkTab.home) {
+                BackdropView(backdrop: backdrop)
+            }
+            Tab("Library", systemImage: "book", value: BenchmarkTab.library) {
+                BackdropView(backdrop: backdrop)
+            }
+            Tab("Settings", systemImage: "gearshape", value: BenchmarkTab.settings) {
+                BackdropView(backdrop: backdrop)
+            }
+            Tab(value: BenchmarkTab.search, role: .search) {
+                NavigationStack {
+                    BackdropView(backdrop: backdrop)
+                }
+                .searchable(text: $query, prompt: "Search library")
+            }
+        }
+    }
+}
+
+private struct TabBarWithAccessoryScenario: View {
+    let backdrop: BenchmarkBackdrop
+    @State private var selectedTab: BenchmarkTab = .home
+
+    var body: some View {
+        TabView(selection: $selectedTab) {
+            Tab("Home", systemImage: "house", value: BenchmarkTab.home) {
+                BackdropView(backdrop: backdrop)
+            }
+            Tab("Library", systemImage: "book", value: BenchmarkTab.library) {
+                BackdropView(backdrop: backdrop)
+            }
+            .badge(5)
+            Tab("Settings", systemImage: "gearshape", value: BenchmarkTab.settings) {
+                BackdropView(backdrop: backdrop)
+            }
+            Tab(value: BenchmarkTab.search, role: .search) {
+                BackdropView(backdrop: backdrop)
+            }
+        }
+        .tabViewBottomAccessory {
+            HStack {
+                Image(systemName: "music.note")
+                Text("Nightfall Suite").fontWeight(.semibold)
+                Spacer()
+                Image(systemName: "play.fill")
+            }
+            .padding(.horizontal, 14)
+        }
+    }
+}
+
+private struct NavBarToolbarScenario: View {
+    let backdrop: BenchmarkBackdrop
+
+    var body: some View {
+        NavigationStack {
+            BackdropView(backdrop: backdrop)
+                .navigationTitle("Library")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(action: {}) {
+                            Image(systemName: "chevron.left")
+                        }
+                    }
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button(action: {}) {
+                            Image(systemName: "slider.horizontal.3")
+                        }
+                        Button(action: {}) {
+                            Image(systemName: "ellipsis")
+                        }
+                    }
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        Button(action: {}) {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        Button(action: {}) {
+                            Image(systemName: "heart")
+                        }
+                        Spacer()
+                        Button(action: {}) {
+                            Image(systemName: "checkmark")
+                        }
+                        .buttonStyle(.glassProminent)
+                    }
+                }
+        }
+    }
+}
+
+private struct SidebarSplitViewScenario: View {
+    let backdrop: BenchmarkBackdrop
+    @State private var selection: String? = "recents"
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: .constant(.all)) {
+            List(selection: $selection) {
+                Section("Library") {
+                    Label("Recents", systemImage: "clock")
+                        .badge(12)
+                        .tag("recents")
+                    Label("Favorites", systemImage: "heart")
+                        .tag("favorites")
+                }
+                Section("Collections") {
+                    Label("Reading List", systemImage: "book")
+                        .badge(140)
+                        .tag("reading")
+                    Label("Archive", systemImage: "archivebox")
+                        .tag("archive")
+                        .disabled(true)
+                }
+            }
+            .navigationTitle("Vault")
+            .listStyle(.sidebar)
+        } detail: {
+            ZStack {
+                BackdropView(backdrop: backdrop)
+                    .backgroundExtensionEffect()
+                Text("Detail: \(selection ?? "none")")
+                    .font(.headline)
+            }
+        }
+    }
+}
+
+private struct DarkGlassOpticsProbeScenario: View {
+    var body: some View {
+        VStack(spacing: 24) {
+            HStack(spacing: 12) {
+                Image(systemName: "house.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(.tint)
+                    .frame(width: 56, height: 56)
+                    .glassEffect(.regular, in: Circle())
+                Image(systemName: "house.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(.blue)
+                    .frame(width: 56, height: 56)
+                    .glassEffect(.regular, in: Circle())
+                Image(systemName: "house.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(Color(uiColor: .systemBlue))
+                    .frame(width: 56, height: 56)
+                    .glassEffect(.regular, in: Circle())
+                Image(systemName: "house.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(.primary)
+                    .frame(width: 56, height: 56)
+                    .glassEffect(.regular, in: Circle())
+                Image(systemName: "house.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 56, height: 56)
+                    .glassEffect(.regular, in: Circle())
+            }
+
+            HStack(spacing: 12) {
+                Image(systemName: "house.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(.tint)
+                    .frame(width: 56, height: 56)
+                    .glassEffect(.clear, in: Circle())
+                Image(systemName: "house.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(.blue)
+                    .frame(width: 56, height: 56)
+                    .glassEffect(.clear, in: Circle())
+                Image(systemName: "house.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(.primary)
+                    .frame(width: 56, height: 56)
+                    .glassEffect(.clear, in: Circle())
+            }
+
+            VStack {
+                Spacer()
+                HStack(spacing: 20) {
+                    Image(systemName: "clock")
+                        .font(.system(size: 22))
+                        .foregroundStyle(.tint)
+                    Image(systemName: "house.fill")
+                        .font(.system(size: 22))
+                        .foregroundStyle(.tint)
+                    Image(systemName: "clock")
+                        .font(.system(size: 22))
+                        .foregroundStyle(.blue)
+                    Image(systemName: "house.fill")
+                        .font(.system(size: 22))
+                        .foregroundStyle(.primary)
+                    Button(action: {}) {
+                        Image(systemName: "checkmark")
+                    }
+                    .buttonStyle(.glassProminent)
+                }
+                .padding(.bottom, 28)
+            }
+            .frame(width: 280, height: 240)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
     }
 }

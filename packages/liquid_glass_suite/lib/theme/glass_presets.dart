@@ -168,9 +168,12 @@ abstract final class GlassPresets {
             : const Color(0x00007AFF),
       );
     } else {
+      final effectiveTintAmount = (isDark && role == GlassSurfaceRole.sidebar)
+          ? math.max(t, 0.55)
+          : t;
       baseSettings = LiquidGlassSettings.ios27Regular(
         brightness: brightness,
-        tintAmount: t,
+        tintAmount: effectiveTintAmount,
       );
       final regularAppearance = LiquidGlassAppearance.ios27Regular(
         brightness: brightness,

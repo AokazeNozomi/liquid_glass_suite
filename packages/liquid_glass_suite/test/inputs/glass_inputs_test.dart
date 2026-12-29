@@ -350,5 +350,88 @@ void main() {
         expect(iconCenter.dx, greaterThan(inputCenter.dx));
       },
     );
+
+    testWidgets(
+      'GlassSearchBar forwards grouped: true to container and cancel controls',
+      (tester) async {
+        await tester.pumpWidget(
+          wrapApp(
+            const GlassLayer(
+              child: LiquidGlassBlendGroup(
+                child: SizedBox(
+                  width: 340,
+                  child: GlassSearchBar(
+                    grouped: true,
+                    cancelButtonAlwaysVisible: true,
+                    cancelAsIcon: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(
+          tester
+              .widgetList<GlassContainer>(find.byType(GlassContainer))
+              .every((c) => c.grouped),
+          isTrue,
+        );
+        expect(
+          tester.widget<GlassIconButton>(find.byType(GlassIconButton)).grouped,
+          isTrue,
+        );
+
+        await tester.pumpWidget(
+          wrapApp(
+            const GlassLayer(
+              child: LiquidGlassBlendGroup(
+                child: SizedBox(
+                  width: 340,
+                  child: GlassSearchBar(
+                    grouped: true,
+                    cancelButtonAlwaysVisible: true,
+                    cancelAsIcon: false,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(
+          tester.widget<GlassButton>(find.byType(GlassButton)).grouped,
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'GlassSearchBar and GlassTextField use canonical accent for cursorColor',
+      (tester) async {
+        for (final brightness in [Brightness.dark, Brightness.light]) {
+          await tester.pumpWidget(
+            wrapCupertinoApp(
+              const Column(
+                children: [
+                  GlassSearchBar(placeholder: 'Search'),
+                  GlassTextField(placeholder: 'Name'),
+                ],
+              ),
+              rootBrightness: brightness,
+              theme: GlassThemeData(brightness: brightness),
+            ),
+          );
+          final expected = brightness == Brightness.dark
+              ? GlassColors.dark.accent
+              : GlassColors.light.accent;
+          final fields = tester
+              .widgetList<CupertinoTextField>(find.byType(CupertinoTextField))
+              .toList();
+          expect(fields, hasLength(2));
+          for (final field in fields) {
+            expect(field.cursorColor, expected);
+          }
+        }
+      },
+    );
   });
 }
