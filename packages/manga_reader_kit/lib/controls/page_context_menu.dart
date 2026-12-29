@@ -9,12 +9,16 @@ class PageContextAction {
     required this.label,
     required this.onSelected,
     this.icon,
+    this.sfSymbol,
     this.destructive = false,
   });
 
   final String label;
   final VoidCallback onSelected;
   final Widget? icon;
+
+  /// Optional SF Symbol name for native iOS `UIContextMenuInteraction` bridges.
+  final String? sfSymbol;
   final bool destructive;
 }
 
@@ -61,18 +65,21 @@ class MangaPageContextMenuHost extends StatelessWidget {
         PageContextAction(
           label: isBookmarked ? 'Remove Bookmark' : 'Bookmark Page',
           icon: GlassIcon.bookmark(size: 16, filled: isBookmarked, color: fg),
+          sfSymbol: isBookmarked ? 'bookmark.slash' : 'bookmark',
           onSelected: onToggleBookmark!,
         ),
       if (isDoublePageMode && onToggleWideSpread != null)
         PageContextAction(
           label: isWideSpread ? 'Unset Wide Spread' : 'Set as Wide Spread',
           icon: GlassIcon.doublePage(size: 16, color: fg),
+          sfSymbol: 'book.pages',
           onSelected: onToggleWideSpread!,
         ),
       if (onExportPage != null)
         PageContextAction(
           label: 'Export Page',
           icon: GlassIcon.share(size: 16, color: fg),
+          sfSymbol: 'square.and.arrow.up',
           onSelected: onExportPage!,
         ),
       ...extraActions,

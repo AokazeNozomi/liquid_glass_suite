@@ -1118,4 +1118,73 @@ void main() {
       expect(closed, isTrue);
     },
   );
+
+  testWidgets(
+    'PageContextAction defaults sfSymbol to null and MangaPageContextMenuHost populates SF Symbol hints',
+    (tester) async {
+      final defaultAction = PageContextAction(
+        label: 'Custom',
+        onSelected: () {},
+      );
+      expect(defaultAction.sfSymbol, isNull);
+
+      final customAction = PageContextAction(
+        label: 'Inspect',
+        sfSymbol: 'star',
+        onSelected: () {},
+      );
+      expect(customAction.sfSymbol, 'star');
+
+      var captured = <PageContextAction>[];
+      Widget buildHost({
+        required bool isBookmarked,
+        required bool isWideSpread,
+      }) => _wrap(
+        Scaffold(
+          body: MangaPageContextMenuHost(
+            pageIndex: 0,
+            isDoublePageMode: true,
+            isBookmarked: isBookmarked,
+            isWideSpread: isWideSpread,
+            onToggleBookmark: () {},
+            onToggleWideSpread: () {},
+            onExportPage: () {},
+            extraActions: [
+              PageContextAction(
+                label: 'Inspect',
+                sfSymbol: 'sparkles',
+                onSelected: () {},
+              ),
+            ],
+            nativeBuilder: (_, _, actions, child) {
+              captured = actions;
+              return child;
+            },
+            child: const Text('Page'),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        buildHost(isBookmarked: false, isWideSpread: false),
+      );
+      expect(
+        captured.map((a) => a.sfSymbol).toList(),
+        equals(['bookmark', 'book.pages', 'square.and.arrow.up', 'sparkles']),
+      );
+
+      await tester.pumpWidget(
+        buildHost(isBookmarked: true, isWideSpread: true),
+      );
+      expect(
+        captured.map((a) => a.sfSymbol).toList(),
+        equals([
+          'bookmark.slash',
+          'book.pages',
+          'square.and.arrow.up',
+          'sparkles',
+        ]),
+      );
+    },
+  );
 }

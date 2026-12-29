@@ -1,4 +1,5 @@
 import 'package:adaptive_fold_kit/adaptive_fold_kit.dart';
+import 'package:flutter/foundation.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,6 +15,7 @@ class MediaActionPlatter extends StatelessWidget {
   const MediaActionPlatter({
     super.key,
     required this.currentSeconds,
+    this.currentSecondsListenable,
     required this.pendingMarkStartSeconds,
     required this.clips,
     required this.selectedClipId,
@@ -44,6 +46,11 @@ class MediaActionPlatter extends StatelessWidget {
   });
 
   final double currentSeconds;
+
+  /// Optional live playback position forwarded to
+  /// [ClipBookmarksPopoverContent] so opening Clip Bookmarks tracks live
+  /// timestamps without rebuilding the surrounding platter chrome.
+  final ValueListenable<double>? currentSecondsListenable;
   final double? pendingMarkStartSeconds;
   final List<MediaClipBookmark> clips;
   final String? selectedClipId;
@@ -153,6 +160,7 @@ class MediaActionPlatter extends StatelessWidget {
             surfaceStyle: GlassSurfaceStyle.solid,
             child: ClipBookmarksPopoverContent(
               currentSeconds: currentSeconds,
+              currentSecondsListenable: currentSecondsListenable,
               pendingMarkStartSeconds: pendingMarkStartSeconds,
               clips: clips,
               selectedClipId: selectedClipId,

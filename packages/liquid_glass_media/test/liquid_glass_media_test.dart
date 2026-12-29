@@ -12,6 +12,12 @@ Widget _wrap(Widget child, {bool dark = true}) => GlassTheme(
   ),
 );
 
+class _TrackingValueNotifier<T> extends ValueNotifier<T> {
+  _TrackingValueNotifier(super.value);
+
+  bool get isObserved => hasListeners;
+}
+
 void main() {
   test(
     'MediaTimeFormat and LiquidGlassVideoScrubber format m:ss and h:mm:ss',
@@ -634,6 +640,182 @@ void main() {
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       expect(deleted, isTrue);
+    },
+  );
+
+  testWidgets(
+    'ClipBookmarksPopoverContent updates live from currentSecondsListenable without rebuilding on sub-second ticks and detaches listeners cleanly',
+    (tester) async {
+      final notifierA = _TrackingValueNotifier<double>(12.0);
+      final notifierB = _TrackingValueNotifier<double>(25.0);
+      addTearDown(notifierA.dispose);
+      addTearDown(notifierB.dispose);
+
+      Widget buildPopover({
+        required double fallbackSeconds,
+        required ValueNotifier<double>? listenable,
+      }) => _wrap(
+        ClipBookmarksPopoverContent(
+          currentSeconds: fallbackSeconds,
+          currentSecondsListenable: listenable,
+          pendingMarkStartSeconds: 5.0,
+          clips: const [
+            MediaClipBookmark(
+              id: 'c1',
+              title: 'Intro',
+              startSeconds: 5,
+              endSeconds: 15,
+            ),
+          ],
+          selectedClipId: null,
+          onMarkPoint: () {},
+          onMarkRangeToggle: () {},
+          onSelectClip: (_) {},
+          onToggleLoop: (_) {},
+          onDeleteClip: (_) {},
+        ),
+      );
+
+      await tester.pumpWidget(
+        buildPopover(fallbackSeconds: 0, listenable: notifierA),
+      );
+      expect(find.text('Mark 0:12'), findsOneWidget);
+      expect(find.text('End Clip (0:05 – 0:12)'), findsOneWidget);
+      expect(notifierA.isObserved, isTrue);
+
+      final markTextBefore = tester.widget<Text>(find.text('Mark 0:12'));
+      final rangeTextBefore = tester.widget<Text>(
+        find.text('End Clip (0:05 – 0:12)'),
+      );
+
+      for (final tick in [12.1, 12.2, 12.4]) {
+        notifierA.value = tick;
+        await tester.pump();
+        expect(
+          identical(
+            tester.widget<Text>(find.text('Mark 0:12')),
+            markTextBefore,
+          ),
+          isTrue,
+        );
+        expect(
+          identical(
+            tester.widget<Text>(find.text('End Clip (0:05 – 0:12)')),
+            rangeTextBefore,
+          ),
+          isTrue,
+        );
+      }
+
+      notifierA.value = 12.6;
+      await tester.pump();
+      expect(find.text('Mark 0:13'), findsOneWidget);
+      expect(find.text('End Clip (0:05 – 0:13)'), findsOneWidget);
+
+      notifierA.value = double.nan;
+      await tester.pump();
+      expect(find.text('Mark 0:00'), findsOneWidget);
+      expect(find.text('End Clip (0:05 – 0:00)'), findsOneWidget);
+
+      notifierA.value = -3.0;
+      await tester.pump();
+      expect(find.text('Mark 0:00'), findsOneWidget);
+      expect(find.text('End Clip (0:05 – 0:00)'), findsOneWidget);
+
+      await tester.pumpWidget(
+        buildPopover(fallbackSeconds: 0, listenable: notifierB),
+      );
+      expect(notifierA.isObserved, isFalse);
+      expect(notifierB.isObserved, isTrue);
+      expect(find.text('Mark 0:25'), findsOneWidget);
+      expect(find.text('End Clip (0:05 – 0:25)'), findsOneWidget);
+
+      await tester.pumpWidget(
+        buildPopover(fallbackSeconds: 30, listenable: null),
+      );
+      expect(notifierB.isObserved, isFalse);
+      expect(find.text('Mark 0:30'), findsOneWidget);
+      expect(find.text('End Clip (0:05 – 0:30)'), findsOneWidget);
+
+      await tester.pumpWidget(
+        buildPopover(fallbackSeconds: 31, listenable: null),
+      );
+      expect(find.text('Mark 0:31'), findsOneWidget);
+      expect(find.text('End Clip (0:05 – 0:31)'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'MediaActionPlatter forwards currentSecondsListenable to ClipBookmarksPopoverContent without rebuilding platter chrome',
+    (tester) async {
+      final notifier = _TrackingValueNotifier<double>(42.0);
+      addTearDown(notifier.dispose);
+      var platterBuilds = 0;
+      var marked = false;
+
+      await tester.pumpWidget(
+        _wrap(
+          Align(
+            alignment: Alignment.topRight,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: GlassLayer(
+                child: Builder(
+                  builder: (_) {
+                    platterBuilds++;
+                    return MediaActionPlatter(
+                      currentSeconds: 0,
+                      currentSecondsListenable: notifier,
+                      pendingMarkStartSeconds: null,
+                      clips: const [],
+                      selectedClipId: null,
+                      tracks: const [],
+                      primaryTrackId: null,
+                      secondaryTrackId: null,
+                      muted: false,
+                      onMarkPoint: () => marked = true,
+                      onMarkRangeToggle: () {},
+                      onSelectClip: (_) {},
+                      onToggleLoopClip: (_) {},
+                      onDeleteClip: (_) {},
+                      onSelectPrimaryTrack: (_) {},
+                      onToggleSecondaryTrack: (_) {},
+                      onMoreLanguages: () {},
+                      onImportSubtitles: () {},
+                      onToggleMute: () {},
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Bookmarks'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mark 0:42'), findsOneWidget);
+      expect(platterBuilds, 1);
+      expect(notifier.isObserved, isTrue);
+
+      final markTextBefore = tester.widget<Text>(find.text('Mark 0:42'));
+      notifier.value = 42.2;
+      await tester.pump();
+      expect(
+        identical(tester.widget<Text>(find.text('Mark 0:42')), markTextBefore),
+        isTrue,
+      );
+      expect(platterBuilds, 1);
+
+      notifier.value = 45.0;
+      await tester.pump();
+      expect(find.text('Mark 0:45'), findsOneWidget);
+      expect(platterBuilds, 1);
+
+      await tester.tap(find.text('Mark 0:45'));
+      await tester.pumpAndSettle();
+      expect(marked, isTrue);
+      expect(notifier.isObserved, isFalse);
     },
   );
 }
