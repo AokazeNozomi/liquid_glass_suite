@@ -1,4 +1,5 @@
 import 'package:adaptive_fold_kit/adaptive_fold_kit.dart';
+import 'package:flutter/foundation.dart';
 import 'package:liquid_glass_suite/liquid_glass_suite.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +12,7 @@ class ClipBookmarksPopoverContent extends StatelessWidget {
   const ClipBookmarksPopoverContent({
     super.key,
     required this.currentSeconds,
+    this.currentSecondsListenable,
     required this.pendingMarkStartSeconds,
     required this.clips,
     required this.selectedClipId,
@@ -21,7 +23,13 @@ class ClipBookmarksPopoverContent extends StatelessWidget {
     required this.onDeleteClip,
   });
 
+  /// Fallback playback position in seconds used when
+  /// [currentSecondsListenable] is `null`.
   final double currentSeconds;
+
+  /// Optional live playback position listenable. When provided, only the mark
+  /// timestamp labels rebuild—and only when the rounded whole second changes.
+  final ValueListenable<double>? currentSecondsListenable;
   final double? pendingMarkStartSeconds;
   final List<MediaClipBookmark> clips;
   final String? selectedClipId;
@@ -33,37 +41,18 @@ class ClipBookmarksPopoverContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GlassTheme.colorsOf(context);
-    final labelPrimary = colors.labelPrimary;
-    final accent = colors.accent;
-    final nowLabel = MediaTimeFormat.format(currentSeconds.round());
-    final markingB = pendingMarkStartSeconds != null;
-    final rangeLabel = markingB
-        ? 'End Clip (${MediaTimeFormat.format(pendingMarkStartSeconds!.round())} – $nowLabel)'
-        : 'Mark A–B Loop';
-
     return Padding(
       padding: const EdgeInsets.all(8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GlassMenuItem(
-            title: 'Mark $nowLabel',
-            icon: GlassIcon.bookmark(size: 16, color: accent),
-            onTap: onMarkPoint,
-          ),
-          GlassMenuItem(
-            title: rangeLabel,
-            icon: Icon(
-              markingB
-                  ? Icons.check_circle_outline_rounded
-                  : Icons.repeat_rounded,
-              size: 17,
-              color: markingB ? accent : labelPrimary,
-            ),
-            isSelected: markingB,
-            onTap: onMarkRangeToggle,
+          _LiveClipMarkActions(
+            currentSeconds: currentSeconds,
+            currentSecondsListenable: currentSecondsListenable,
+            pendingMarkStartSeconds: pendingMarkStartSeconds,
+            onMarkPoint: onMarkPoint,
+            onMarkRangeToggle: onMarkRangeToggle,
           ),
           if (clips.isNotEmpty) ...[
             const SizedBox(height: 6),
@@ -90,6 +79,102 @@ class ClipBookmarksPopoverContent extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _LiveClipMarkActions extends StatefulWidget {
+  const _LiveClipMarkActions({
+    required this.currentSeconds,
+    required this.currentSecondsListenable,
+    required this.pendingMarkStartSeconds,
+    required this.onMarkPoint,
+    required this.onMarkRangeToggle,
+  });
+
+  final double currentSeconds;
+  final ValueListenable<double>? currentSecondsListenable;
+  final double? pendingMarkStartSeconds;
+  final VoidCallback onMarkPoint;
+  final VoidCallback onMarkRangeToggle;
+
+  @override
+  State<_LiveClipMarkActions> createState() => _LiveClipMarkActionsState();
+}
+
+class _LiveClipMarkActionsState extends State<_LiveClipMarkActions> {
+  late int _wholeSeconds;
+
+  static int _safeWholeSeconds(double seconds) =>
+      seconds.isFinite && seconds > 0 ? seconds.round() : 0;
+
+  int _resolveWholeSeconds() => _safeWholeSeconds(
+    widget.currentSecondsListenable?.value ?? widget.currentSeconds,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _wholeSeconds = _resolveWholeSeconds();
+    widget.currentSecondsListenable?.addListener(_handleSecondsChanged);
+  }
+
+  @override
+  void didUpdateWidget(_LiveClipMarkActions oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentSecondsListenable != widget.currentSecondsListenable) {
+      oldWidget.currentSecondsListenable?.removeListener(_handleSecondsChanged);
+      widget.currentSecondsListenable?.addListener(_handleSecondsChanged);
+    }
+    _wholeSeconds = _resolveWholeSeconds();
+  }
+
+  void _handleSecondsChanged() {
+    final next = _resolveWholeSeconds();
+    if (next != _wholeSeconds && mounted) {
+      setState(() => _wholeSeconds = next);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.currentSecondsListenable?.removeListener(_handleSecondsChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GlassTheme.colorsOf(context);
+    final labelPrimary = colors.labelPrimary;
+    final accent = colors.accent;
+    final nowLabel = MediaTimeFormat.format(_wholeSeconds);
+    final markingB = widget.pendingMarkStartSeconds != null;
+    final rangeLabel = markingB
+        ? 'End Clip (${MediaTimeFormat.format(widget.pendingMarkStartSeconds!)} – $nowLabel)'
+        : 'Mark A–B Loop';
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GlassMenuItem(
+          title: 'Mark $nowLabel',
+          icon: GlassIcon.bookmark(size: 16, color: accent),
+          onTap: widget.onMarkPoint,
+        ),
+        GlassMenuItem(
+          title: rangeLabel,
+          icon: Icon(
+            markingB
+                ? Icons.check_circle_outline_rounded
+                : Icons.repeat_rounded,
+            size: 17,
+            color: markingB ? accent : labelPrimary,
+          ),
+          isSelected: markingB,
+          onTap: widget.onMarkRangeToggle,
+        ),
+      ],
     );
   }
 }
